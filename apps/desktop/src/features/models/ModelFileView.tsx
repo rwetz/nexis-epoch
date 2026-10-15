@@ -69,7 +69,7 @@ function TensorTable({ info }: { info: ModelFileInfo }) {
                 </td>
                 <td className="px-2 py-1 text-muted-foreground">{t.dtype}</td>
                 <td className="px-2 py-1">{shapeText(t)}</td>
-                <td className="px-2 py-1 text-right">{t.elements === null ? "—" : formatCount(t.elements)}</td>
+                <td className="px-2 py-1 text-right">{t.elements === null ? "–" : formatCount(t.elements)}</td>
               </tr>
             ))}
           </tbody>
@@ -115,10 +115,10 @@ export function ModelFileView({ path }: { path: string }) {
             <SectionLabel>Graph</SectionLabel>
             <PropertyList
               items={[
-                { label: "Name", value: onnx.graphName || "—", mono: true },
+                { label: "Name", value: onnx.graphName || "–", mono: true },
                 { label: "Producer", value: onnx.producer || "not recorded", mono: true },
-                { label: "IR version", value: onnx.irVersion ?? "—", mono: true },
-                { label: "Opsets", value: onnx.opsets.map(([d, v]) => `${d} ${v}`).join(", ") || "—", mono: true },
+                { label: "IR version", value: onnx.irVersion ?? "–", mono: true },
+                { label: "Opsets", value: onnx.opsets.map(([d, v]) => `${d} ${v}`).join(", ") || "–", mono: true },
               ]}
             />
           </div>

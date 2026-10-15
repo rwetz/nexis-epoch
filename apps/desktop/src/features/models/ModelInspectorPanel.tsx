@@ -168,7 +168,7 @@ function RunModel() {
             items={[
               { label: "Status", value: <span className="inline-flex items-center gap-1.5"><StatusDot tone={statusTone(r.status)} />{statusLabel(r.status)}</span> },
               { label: "Engine", value: r.engine ?? "not recorded", mono: true },
-              { label: "Device", value: r.device ?? "—", mono: true },
+              { label: "Device", value: r.device ?? "–", mono: true },
               { label: "Epochs", value: `${r.lastEpoch ?? "?"} / ${r.totalEpochs ?? "?"}`, mono: true },
               { label: "Started", value: formatTimestamp(r.startedAt) },
               { label: "Finished", value: formatTimestamp(r.finishedAt) },

@@ -1,7 +1,7 @@
 const UNITS = ["B", "KB", "MB", "GB", "TB"];
 
 export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  if (!Number.isFinite(bytes) || bytes < 0) return "–";
   let v = bytes;
   let i = 0;
   while (v >= 1024 && i < UNITS.length - 1) {
@@ -17,7 +17,7 @@ export function formatCount(n: number): string {
 
 /** A metric value: compact but never misleading. */
 export function formatMetric(v: number | null | undefined): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (v === null || v === undefined || !Number.isFinite(v)) return "–";
   if (v === 0) return "0";
   const abs = Math.abs(v);
   if (abs >= 1e5 || abs < 1e-3) return v.toExponential(2);
@@ -46,7 +46,7 @@ export function formatRelativeTime(ms: number, now = Date.now()): string {
 
 /** Run timestamps from the engines are ISO-8601 UTC. */
 export function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "–";
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }

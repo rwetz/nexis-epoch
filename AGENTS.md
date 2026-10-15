@@ -1,4 +1,4 @@
-# Nexis Epoch — notes for coding agents
+# Nexis Epoch: notes for coding agents
 
 Read `docs/ARCHITECTURE.md` first; it is short.
 
