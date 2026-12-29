@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dataset-page"
+description = "Enables the dataset_page command without any pre-configured scope."
+commands.allow = ["dataset_page"]
+
+[[permission]]
+identifier = "deny-dataset-page"
+description = "Denies the dataset_page command without any pre-configured scope."
+commands.deny = ["dataset_page"]

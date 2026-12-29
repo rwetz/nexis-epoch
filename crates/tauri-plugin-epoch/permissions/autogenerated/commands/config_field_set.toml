@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-config-field-set"
+description = "Enables the config_field_set command without any pre-configured scope."
+commands.allow = ["config_field_set"]
+
+[[permission]]
+identifier = "deny-config-field-set"
+description = "Denies the config_field_set command without any pre-configured scope."
+commands.deny = ["config_field_set"]

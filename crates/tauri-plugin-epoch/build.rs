@@ -1,4 +1,6 @@
 //! Generates the plugin's `allow-<command>` permissions from this list.
+//! The generated files are committed: CI restores this build from a cache
+//! without running it, and the app reads them.
 //! Keep it in step with `generate_handler!` in src/lib.rs.
 const COMMANDS: &[&str] = &[
     "app_info",

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-pipeline-export"
+description = "Enables the pipeline_export command without any pre-configured scope."
+commands.allow = ["pipeline_export"]
+
+[[permission]]
+identifier = "deny-pipeline-export"
+description = "Denies the pipeline_export command without any pre-configured scope."
+commands.deny = ["pipeline_export"]

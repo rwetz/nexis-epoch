@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dataset-profile"
+description = "Enables the dataset_profile command without any pre-configured scope."
+commands.allow = ["dataset_profile"]
+
+[[permission]]
+identifier = "deny-dataset-profile"
+description = "Denies the dataset_profile command without any pre-configured scope."
+commands.deny = ["dataset_profile"]

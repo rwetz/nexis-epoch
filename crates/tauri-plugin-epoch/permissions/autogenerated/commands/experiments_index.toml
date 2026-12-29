@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-experiments-index"
+description = "Enables the experiments_index command without any pre-configured scope."
+commands.allow = ["experiments_index"]
+
+[[permission]]
+identifier = "deny-experiments-index"
+description = "Denies the experiments_index command without any pre-configured scope."
+commands.deny = ["experiments_index"]

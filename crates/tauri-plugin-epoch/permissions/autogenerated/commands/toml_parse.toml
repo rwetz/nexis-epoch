@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-toml-parse"
+description = "Enables the toml_parse command without any pre-configured scope."
+commands.allow = ["toml_parse"]
+
+[[permission]]
+identifier = "deny-toml-parse"
+description = "Denies the toml_parse command without any pre-configured scope."
+commands.deny = ["toml_parse"]
