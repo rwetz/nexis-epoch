@@ -18,7 +18,7 @@ export function ToolbarTitle({ icon, children, meta }: { icon?: IconName; childr
     <div className="flex min-w-0 items-center gap-1.5 pl-1">
       {icon && <Icon name={icon} size="xs" className="shrink-0 text-muted-foreground" />}
       <span className="truncate font-medium text-foreground">{children}</span>
-      {meta !== undefined && <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{meta}</span>}
+      {meta !== undefined && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{meta}</span>}
     </div>
   );
 }

@@ -14,16 +14,21 @@ import {
 } from "@nexis/design";
 import { DataGrid } from "@epoch/components/DataGrid";
 import { PanelToolbar, ToolbarButton, ToolbarTitle } from "@epoch/components/PanelToolbar";
-import { EmptyState, ErrorState, LoadingState } from "@epoch/components/states";
+import { EmptyState, ErrorState } from "@epoch/components/states";
 import { openPanel, useApp } from "@epoch/app/store";
 import { usePanel } from "@epoch/features/workspace/panel-context";
 import { definePanel, stringParams } from "@epoch/features/workspace/registry";
 import { api } from "@epoch/lib/api";
 import { basename, fileIcon } from "@epoch/lib/fileIcons";
 import { formatBytes, formatCount, formatDuration } from "@epoch/lib/format";
-import { errorMessage, newQueryId } from "@epoch/lib/ipc";
+import { errorMessage } from "@epoch/lib/ipc";
 import type { Column, DatasetInfo, Filter, FilterOp, QueryResult, Sort } from "@epoch/types/backend";
+import { DatabaseView } from "./DatabaseView";
+import { FolderDatasetView } from "./FolderDatasetView";
 import { usePageCache } from "./pageCache";
+import { ProfileTab } from "./ProfileTab";
+import { QueryWait } from "./QueryWait";
+import { useCancellable } from "./useCancellable";
 
 const OPS: { id: FilterOp; label: string; needsValue: boolean }[] = [
   { id: "contains", label: "contains", needsValue: true },
@@ -38,24 +43,6 @@ const OPS: { id: FilterOp; label: string; needsValue: boolean }[] = [
   { id: "not_null", label: "is not null", needsValue: false },
 ];
 
-/** A cancellable backend call: the id lets the Cancel button reach it. */
-function useCancellable() {
-  const [running, setRunning] = React.useState<string | null>(null);
-  const run = React.useCallback(async <T,>(prefix: string, call: (id: string) => Promise<T>): Promise<T> => {
-    const id = newQueryId(prefix);
-    setRunning(id);
-    try {
-      return await call(id);
-    } finally {
-      setRunning((r) => (r === id ? null : r));
-    }
-  }, []);
-  const cancel = React.useCallback(() => {
-    if (running) void api.queryCancel(running);
-  }, [running]);
-  return { running: running !== null, run, cancel };
-}
-
 function DatasetExplorer() {
   const panel = usePanel("dataset-explorer");
   const project = useApp((s) => s.project);
@@ -66,15 +53,15 @@ function DatasetExplorer() {
       <EmptyState
         icon="database"
         title="Choose a dataset"
-        description={datasets.length ? "CSV, Parquet and JSON files found in this project:" : "No CSV, Parquet or JSON files were found near the project root. Open one from the project explorer."}
+        description={datasets.length ? "Files, databases and folders of samples in this project:" : "No datasets were found near the project root. Open a file from the project explorer."}
         action={
           datasets.length > 0 && (
             <div className="nexis-scrollbar flex max-h-72 w-full max-w-80 flex-col gap-0.5 overflow-y-auto">
               {datasets.slice(0, 50).map((d) => (
                 <Button key={d.path} size="sm" variant="ghost" className="justify-start text-xs" onClick={() => panel.setParams({ path: d.path })}>
                   <Icon name={fileIcon(d.kind)} />
-                  <span className="truncate font-mono">{d.path}</span>
-                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{formatBytes(d.size)}</span>
+                  <span className="truncate">{d.path}</span>
+                  <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{d.kind === "directory" ? "folder" : formatBytes(d.size)}</span>
                 </Button>
               ))}
             </div>
@@ -83,15 +70,26 @@ function DatasetExplorer() {
       />
     );
   }
-  return <Dataset key={panel.params.path} path={panel.params.path} />;
+  const path = panel.params.path;
+  const back = () => panel.setParams({ path: undefined });
+  // What a path is comes from its spelling: `file.db::table`, a database,
+  // a file with a data extension, and anything else a folder.
+  if (isDatabase(path)) return <DatabaseView key={path} path={path} onOpen={(table) => panel.setParams({ path: table })} />;
+  if (!path.includes("::") && !/\.(csv|tsv|parquet|pq|json|jsonl|ndjson)$/i.test(path)) return <FolderDatasetView key={path} path={path} />;
+  return <Dataset key={path} path={path} onDatabase={path.includes("::") ? () => panel.setParams({ path: path.split("::")[0] }) : back} />;
 }
 
-function Dataset({ path }: { path: string }) {
+const isDatabase = (path: string) => !path.includes("::") && /\.(sqlite3?|db|duckdb)$/i.test(path);
+
+/** "shop.db::orders" is shown as "shop.db / orders". */
+const datasetName = (path: string) => basename(path.split("::")[0]) + (path.includes("::") ? ` / ${path.split("::")[1]}` : "");
+
+function Dataset({ path, onDatabase }: { path: string; onDatabase(): void }) {
   const settings = useApp((s) => s.settings);
   const pageSize = settings?.data.pageSize ?? 200;
   const [info, setInfo] = React.useState<DatasetInfo | null>(null);
   const [infoError, setInfoError] = React.useState<unknown>(null);
-  const [tab, setTab] = React.useState<"data" | "schema" | "stats">("data");
+  const [tab, setTab] = React.useState<"data" | "schema" | "stats" | "shape">("data");
   const describe = useCancellable();
 
   const load = React.useCallback(() => {
@@ -102,26 +100,16 @@ function Dataset({ path }: { path: string }) {
   React.useEffect(load, [load]);
 
   if (infoError) return <ErrorState error={infoError} onRetry={load} />;
-  if (!info) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2">
-        <LoadingState label={`Reading ${basename(path)}…`} className="h-auto min-h-0" />
-        {describe.running && (
-          <Button size="xs" variant="ghost" onClick={describe.cancel}>
-            Cancel
-          </Button>
-        )}
-      </div>
-    );
-  }
+  if (!info) return <QueryWait label={`Reading ${datasetName(path)}…`} onCancel={describe.running ? describe.cancel : undefined} />;
 
   return (
     <>
       <PanelToolbar>
+        <ToolbarButton icon="chevron-left" label={path.includes("::") ? "All tables" : "All datasets"} onClick={onDatabase} />
         <ToolbarTitle icon={fileIcon(info.kind)} meta={`${formatCount(info.rowCount)} × ${info.columns.length}`}>
-          <span title={path}>{basename(path)}</span>
+          <span title={path}>{datasetName(path)}</span>
         </ToolbarTitle>
-        <span className="hidden font-mono text-[10.5px] text-muted-foreground sm:inline">{formatBytes(info.size)}</span>
+        <span className="hidden text-[11px] tabular-nums text-muted-foreground sm:inline">{formatBytes(info.size)}</span>
         <span className="flex-1" />
         <GlidingTabs
           label="Dataset view"
@@ -130,7 +118,8 @@ function Dataset({ path }: { path: string }) {
           tabs={[
             { id: "data", label: "Data", icon: "table" },
             { id: "schema", label: "Schema", icon: "list-bullet" },
-            { id: "stats", label: "Statistics", icon: "chart-bar" },
+            { id: "stats", label: "Statistics", icon: "hash" },
+            { id: "shape", label: "Distributions", icon: "chart-bar" },
           ]}
         />
         <ToolbarButton
@@ -138,7 +127,7 @@ function Dataset({ path }: { path: string }) {
           label="Query with SQL"
           onClick={async () => {
             try {
-              const view = await api.sqlRegisterView(path, basename(path).replace(/\.[^.]+$/, ""));
+              const view = await api.sqlRegisterView(path, path.includes("::") ? path.split("::")[1] : basename(path).replace(/\.[^.]+$/, ""));
               openPanel("sql-editor", { sql: `SELECT *\nFROM ${view}\nLIMIT 100` }, { reuse: "none" });
             } catch (e) {
               toast.error("Couldn't prepare the SQL view", { description: errorMessage(e) });
@@ -149,6 +138,7 @@ function Dataset({ path }: { path: string }) {
       {tab === "data" && <DataTab path={path} info={info} pageSize={pageSize} />}
       {tab === "schema" && <SchemaTab columns={info.columns} />}
       {tab === "stats" && <StatsTab path={path} />}
+      {tab === "shape" && <ProfileTab path={path} />}
     </>
   );
 }
@@ -266,7 +256,7 @@ function FilterBar({
           </button>
         </Badge>
       ))}
-      <span className="ml-auto font-mono text-[10.5px] text-muted-foreground tabular-nums">
+      <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
         {filters.length ? `${formatCount(total)} of ${formatCount(rowCount)} rows` : `${formatCount(rowCount)} rows`}
       </span>
     </div>
@@ -309,18 +299,7 @@ function StatsTab({ path }: { path: string }) {
   }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(load, [load]);
   if (error) return <ErrorState error={error} onRetry={load} />;
-  if (!result) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2">
-        <LoadingState label="Summarising every column…" className="h-auto min-h-0" />
-        {q.running && (
-          <Button size="xs" variant="ghost" onClick={q.cancel}>
-            Cancel
-          </Button>
-        )}
-      </div>
-    );
-  }
+  if (!result) return <QueryWait label="Summarising every column…" onCancel={q.running ? q.cancel : undefined} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <DataGrid label="Column statistics" columns={result.columns} rowCount={result.rows.length} getRow={(i) => result.rows[i]} showRowNumbers={false} />
@@ -335,11 +314,11 @@ export const datasetExplorerPanel = definePanel({
   type: "dataset-explorer",
   title: "Dataset",
   icon: "table",
-  description: "Preview, filter, sort and summarise CSV, Parquet and JSON files with DuckDB.",
+  description: "Preview, filter, sort and chart CSV, Parquet, JSON and SQLite data, and folders of images or text.",
   component: DatasetExplorer,
   parseParams: (raw) => stringParams(raw, ["path"] as const),
-  tabTitle: (p) => (p.path ? basename(p.path) : null),
+  tabTitle: (p) => (p.path ? datasetName(p.path) : null),
   placement: "stage",
   maturity: "partial",
-  limitations: "CSV, Parquet, JSON and JSONL. SQLite databases, image and text datasets, remote sources and Polars transforms are planned.",
+  limitations: "Files in the project only: databases on a server aren't supported.",
 });

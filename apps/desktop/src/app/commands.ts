@@ -12,7 +12,13 @@ import {
   rescanProject,
 } from "@epoch/features/projects/actions";
 import { openFile } from "@epoch/features/projects/ProjectExplorerPanel";
-import { useExperiments } from "@epoch/features/experiments/store";
+import { togglePin } from "@epoch/features/experiments/notes";
+import { runLabel, useExperiments } from "@epoch/features/experiments/store";
+import { requestRestore } from "@epoch/features/experiments/RestoreDialog";
+import { showJob, stopJob } from "@epoch/features/jobs/JobsStatus";
+import { isActive } from "@epoch/features/jobs/live";
+import { requestRun } from "@epoch/features/jobs/RunDialog";
+import { useJobs } from "@epoch/features/jobs/store";
 import { benchmarkInPulse, NEXIS_TOOLS, openInSynapse } from "@epoch/features/links/links";
 import { WORKSPACES } from "@epoch/features/workspace/presets";
 import { api } from "@epoch/lib/api";
@@ -27,6 +33,8 @@ export function useCommands(): PaletteCommand[] {
   const goTo = useApp((s) => s.goTo);
   const toggleSidebar = useApp((s) => s.toggleSidebar);
   const theme = useTheme();
+  const jobs = useJobs((s) => s.jobs);
+  const focusedRun = useExperiments((s) => s.runs.find((r) => r.runDir === s.selected[0]) ?? null);
 
   return React.useMemo<PaletteCommand[]>(() => {
     const cmds: PaletteCommand[] = [
@@ -54,6 +62,7 @@ export function useCommands(): PaletteCommand[] {
         keywords: [w.description],
         run: () => goTo({ kind: "workspace", workspace: w.id }),
       })),
+      { id: "go.pipelines", label: "Pipelines", group: "Go to", icon: "nodes", keywords: ["prepare", "clean", "split", "transform"], run: () => goTo({ kind: "page", page: "pipelines" }) },
       { id: "go.settings", label: "Settings", group: "Go to", icon: "settings", shortcut: fmtShortcut(MOD_KEY, ","), run: () => goTo({ kind: "page", page: "settings" }) },
       ...PANELS.map<PaletteCommand>((p) => ({
         id: `panel.${p.type}`,
@@ -90,6 +99,64 @@ export function useCommands(): PaletteCommand[] {
             toast.error("Re-index failed", { description: errorMessage(e) });
           }
         },
+      },
+      // Running things: each opens the confirmation with the exact command.
+      ...(project?.trainConfigs ?? []).map<PaletteCommand>((config) => ({
+        id: `run.axon.${config}`,
+        label: `Train ${config} with Axon…`,
+        group: "Run",
+        icon: "play",
+        keywords: ["run", "train", "axon", "nexis-ml", config],
+        run: () => requestRun({ kind: "axon", config }, "Command palette"),
+      })),
+      ...jobs.flatMap<PaletteCommand>((job) => [
+        {
+          id: `job.show.${job.id}`,
+          label: `Show output: ${job.title}`,
+          group: "Run",
+          icon: "terminal",
+          keywords: ["job", "logs", "output"],
+          run: () => showJob(job),
+        },
+        ...(isActive(job.status)
+          ? [
+              {
+                id: `job.stop.${job.id}`,
+                label: `Stop ${job.title}`,
+                group: "Run",
+                icon: "stop" as const,
+                keywords: ["job", "cancel", "kill"],
+                run: () => stopJob(job),
+              },
+            ]
+          : []),
+      ]),
+      {
+        id: "experiments.pin",
+        label: focusedRun?.pinned ? `Unpin ${runLabel(focusedRun)}` : focusedRun ? `Pin ${runLabel(focusedRun)}` : "Pin focused run",
+        group: "Experiments",
+        icon: "pin",
+        keywords: ["notes.json", "baseline", "favourite"],
+        disabled: !focusedRun,
+        run: () => void (focusedRun && togglePin(focusedRun)),
+      },
+      {
+        id: "experiments.restore",
+        label: focusedRun ? `Train again like ${runLabel(focusedRun)}…` : "Train again like the focused run…",
+        group: "Experiments",
+        icon: "repeat",
+        keywords: ["reproduce", "re-run", "snapshot", "config"],
+        disabled: !focusedRun,
+        run: () => focusedRun && requestRestore(focusedRun),
+      },
+      {
+        id: "experiments.notes",
+        label: "Edit focused run's notes and tags",
+        group: "Experiments",
+        icon: "note",
+        keywords: ["tag", "annotate", "notes.json"],
+        disabled: !focusedRun,
+        run: () => openPanel("model-inspector", {}, { reuse: "type" }),
       },
       ...(project?.experimentStores ?? []).flatMap<PaletteCommand>((store) => {
         const name = store.projectDir.split(/[\\/]/).pop() ?? store.projectDir;
@@ -141,7 +208,7 @@ export function useCommands(): PaletteCommand[] {
       })),
     ];
     return cmds;
-  }, [project, recent, goTo, toggleSidebar, theme]);
+  }, [project, recent, goTo, toggleSidebar, theme, jobs, focusedRun]);
 }
 
 /** Files in the open project, as palette entries (loaded on demand). */

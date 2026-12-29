@@ -15,6 +15,7 @@ export type PanelTypeId =
   | "sql-editor"
   | "toml-editor"
   | "experiment-explorer"
+  | "run-comparison"
   | "training-metrics"
   | "execution-logs"
   | "model-inspector";
@@ -26,6 +27,8 @@ export interface PanelParamsMap {
   "sql-editor": { sql?: string };
   "toml-editor": { path?: string };
   "experiment-explorer": Record<string, never>;
+  /** The ticked runs; follows the shared selection. */
+  "run-comparison": Record<string, never>;
   /** With `runDir`, pinned to that run; without, follows the selection. */
   "training-metrics": { runDir?: string };
   "execution-logs": { runDir?: string };

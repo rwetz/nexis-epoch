@@ -168,7 +168,10 @@ function BackendSettings() {
       <Field label="DuckDB threads" inline hint="0 lets DuckDB choose.">
         <NumberInput value={draft.data.threads} onChange={(v) => set("data", { threads: v })} min={0} max={256} />
       </Field>
-      <Field label="Python interpreter" inline hint="Used for future script runs. Empty: use the project's detected environment.">
+      <Field label="Jobs at once" inline hint="Training jobs and scripts past this many wait in a queue.">
+        <NumberInput value={draft.jobs.maxParallel} onChange={(v) => set("jobs", { maxParallel: v })} min={1} max={16} />
+      </Field>
+      <Field label="Python interpreter" inline hint="Runs your scripts. Empty: use the project's detected environment.">
         <Input
           value={draft.python.interpreter}
           onChange={(e) => set("python", { interpreter: e.target.value })}

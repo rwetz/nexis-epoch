@@ -23,8 +23,9 @@ export function fileIcon(kind: FileKind, open = false): IconName {
   return ICONS[kind];
 }
 
+/** Opens in the dataset panel (a database asks which table first). */
 export function isTabular(kind: FileKind): boolean {
-  return kind === "csv" || kind === "parquet" || kind === "json" || kind === "jsonl";
+  return kind === "csv" || kind === "parquet" || kind === "json" || kind === "jsonl" || kind === "sqlite";
 }
 
 export function basename(path: string): string {

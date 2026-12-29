@@ -4,10 +4,12 @@
 //! Detection only reads files: interpreter versions come from `pyvenv.cfg`,
 //! never from launching the interpreter.
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::folders::{self, Media};
 use crate::fs::{walk, FileKind};
 use crate::nexis_ml;
 use crate::paths::ProjectRoot;
@@ -90,6 +92,8 @@ pub fn detect(root: &ProjectRoot) -> ProjectSummary {
         experiment_stores: Vec::new(),
         truncated: false,
     };
+    // Folders holding images (0) or text files (1): how many, and their size.
+    let mut samples: BTreeMap<(PathBuf, u8), (usize, u64)> = BTreeMap::new();
     let rel = |p: &Path| root.relative(p).unwrap_or_default();
 
     check_experiment_store(base, &rel, &mut summary);
@@ -126,7 +130,9 @@ pub fn detect(root: &ProjectRoot) -> ProjectSummary {
                         summary.train_configs.push(rel(path));
                     }
                 }
-                k if k.is_tabular() && summary.datasets.len() < MAX_LISTED => {
+                k if (k.is_tabular() || k == FileKind::Sqlite)
+                    && summary.datasets.len() < MAX_LISTED =>
+                {
                     summary.datasets.push(DatasetRef {
                         path: rel(path),
                         kind,
@@ -135,11 +141,28 @@ pub fn detect(root: &ProjectRoot) -> ProjectSummary {
                 }
                 _ => {}
             }
+            if let (Some(media), Some(dir)) = (Media::of(path), path.parent()) {
+                let entry = samples
+                    .entry((dir.to_path_buf(), u8::from(media == Media::Text)))
+                    .or_default();
+                entry.0 += 1;
+                entry.1 += meta.len();
+            }
             if name.starts_with("requirements") && name.ends_with(".txt") {
                 summary.requirements.push(rel(path));
             }
         },
     );
+    for (dir, size) in folders::detect(&samples) {
+        // The project folder itself is a project, not a dataset.
+        if dir != base && summary.datasets.len() < MAX_LISTED {
+            summary.datasets.push(DatasetRef {
+                path: rel(&dir),
+                kind: FileKind::Directory,
+                size,
+            });
+        }
+    }
     summary.train_configs.sort();
     summary.requirements.sort();
     summary.datasets.sort_by(|a, b| a.path.cmp(&b.path));

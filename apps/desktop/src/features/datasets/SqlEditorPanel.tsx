@@ -102,7 +102,7 @@ function SqlEditor() {
             {project.datasets.length === 0 && <DropdownMenuItem disabled>No datasets found</DropdownMenuItem>}
             {project.datasets.slice(0, 60).map((d) => (
               <DropdownMenuItem key={d.path} onSelect={() => void addDataset(d.path)}>
-                <Icon name={fileIcon(d.kind)} /> <span className="truncate font-mono text-xs">{d.path}</span>
+                <Icon name={fileIcon(d.kind)} /> <span className="truncate text-xs">{d.path}</span>
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -161,7 +161,7 @@ function Results({ result, error, running }: { result: QueryResult | null; error
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <DataGrid label="Query results" columns={result.columns} rowCount={result.rows.length} getRow={(i) => result.rows[i]} />
-      <div className="flex shrink-0 items-center gap-2 border-t border-border/60 px-3 py-1 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+      <div className="flex shrink-0 items-center gap-2 border-t border-border/60 px-3 py-1 text-[11px] text-muted-foreground tabular-nums">
         {formatCount(result.rows.length)} rows · {formatDuration(result.elapsedMs)}
         {result.truncated && <span className="text-warning">· truncated at the row limit (Settings → Data)</span>}
       </div>

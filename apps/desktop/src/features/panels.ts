@@ -7,6 +7,7 @@ import { tomlEditorPanel } from "./configurations/TomlEditorPanel";
 import { datasetExplorerPanel } from "./datasets/DatasetExplorerPanel";
 import { sqlEditorPanel } from "./datasets/SqlEditorPanel";
 import { experimentExplorerPanel } from "./experiments/ExperimentExplorerPanel";
+import { runComparisonPanel } from "./experiments/RunComparisonPanel";
 import { modelInspectorPanel } from "./models/ModelInspectorPanel";
 import { projectExplorerPanel } from "./projects/ProjectExplorerPanel";
 import { executionLogsPanel } from "./training/ExecutionLogsPanel";
@@ -20,6 +21,7 @@ export const PANELS = [
   sqlEditorPanel,
   tomlEditorPanel,
   experimentExplorerPanel,
+  runComparisonPanel,
   trainingMetricsPanel,
   executionLogsPanel,
   modelInspectorPanel,

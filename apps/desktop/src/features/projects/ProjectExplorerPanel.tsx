@@ -3,6 +3,8 @@ import { Button, Icon, toast, Tree, type TreeNode } from "@nexis/design";
 import { PanelToolbar, ToolbarButton, ToolbarTitle } from "@epoch/components/PanelToolbar";
 import { EmptyState, ErrorState, LoadingState } from "@epoch/components/states";
 import { openPanel, useApp } from "@epoch/app/store";
+import { requestRun } from "@epoch/features/jobs/RunDialog";
+import { runRequestFor } from "@epoch/features/jobs/live";
 import { definePanel, noParams } from "@epoch/features/workspace/registry";
 import { api } from "@epoch/lib/api";
 import { fileIcon, isTabular } from "@epoch/lib/fileIcons";
@@ -18,13 +20,14 @@ const LOADING_SUFFIX = "\u0000loading";
 /** Open a project file in the panel that understands it. */
 export function openFile(entry: Pick<DirEntry, "path" | "kind">): void {
   if (entry.kind === "toml") openPanel("toml-editor", { path: entry.path }, { reuse: "params" });
-  else if (isTabular(entry.kind)) openPanel("dataset-explorer", { path: entry.path }, { reuse: "params" });
+  // A folder only reaches here as a dataset (images or text by class).
+  else if (isTabular(entry.kind) || entry.kind === "directory") openPanel("dataset-explorer", { path: entry.path }, { reuse: "params" });
   else if (/\.(safetensors|onnx)$/i.test(entry.path)) openPanel("model-inspector", { path: entry.path }, { reuse: "params" });
   else if (entry.kind === "checkpoint")
     toast("Not read by Epoch", {
       description: `${entry.path}: PyTorch and pickle checkpoints can run code when loaded, so Epoch doesn't open them. Safetensors and ONNX files open in the Model panel.`,
     });
-  else toast("No viewer for this file yet", { description: `${entry.path}: Epoch opens TOML, CSV, Parquet, JSON, Safetensors and ONNX files.` });
+  else toast("No viewer for this file yet", { description: `${entry.path}: Epoch opens TOML, CSV, Parquet, JSON, SQLite, Safetensors and ONNX files.` });
 }
 
 function ProjectExplorer() {
@@ -67,7 +70,7 @@ function ProjectExplorer() {
           id: e.path,
           label: e.name,
           icon: fileIcon(e.kind, expanded.has(e.path)),
-          meta: isDir ? undefined : <span className="font-mono text-[10px] tabular-nums">{formatBytes(e.size)}</span>,
+          meta: isDir ? undefined : <span className="text-[11px] tabular-nums">{formatBytes(e.size)}</span>,
           // Folders show a chevron before their contents are known.
           children: isDir ? (dirs[e.path] ? build(e.path) : [{ id: e.path + LOADING_SUFFIX, label: "Loading…", icon: "loading" }]) : undefined,
         };
@@ -121,11 +124,24 @@ function ProjectExplorer() {
   }
 
   const root = dirs[""];
+  const runnable = selected ? runRequestFor(selected) : null;
   return (
     <>
       <PanelToolbar>
         <ToolbarTitle icon="folder">{project.name}</ToolbarTitle>
         <span className="flex-1" />
+        <ToolbarButton
+          icon="play"
+          label={
+            runnable?.kind === "axon"
+              ? "Train with Axon (shows the command first)"
+              : runnable
+                ? "Run this script (shows the command first)"
+                : "Select a train.toml or a .py file to run it"
+          }
+          disabled={!runnable}
+          onClick={() => runnable && requestRun(runnable, "Run button in the Project panel")}
+        />
         <ToolbarButton icon="collapse" label="Collapse all" onClick={() => setExpanded(new Set())} />
         <ToolbarButton
           icon="refresh"

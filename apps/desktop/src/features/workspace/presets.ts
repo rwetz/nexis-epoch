@@ -16,7 +16,7 @@ export const WORKSPACES: readonly WorkspacePreset[] = [
     name: "Studio",
     icon: "grid",
     description: "Everything at once: files, data, configuration, runs and their curves.",
-    version: 1,
+    version: 2,
     layout: row(
       [
         column([panel(view("project-explorer")), panel(view("experiment-explorer"))], [3, 2]),
@@ -24,7 +24,7 @@ export const WORKSPACES: readonly WorkspacePreset[] = [
           [stage(panel(view("dataset-explorer"), view("toml-editor"), view("sql-editor"))), panel(view("execution-logs"))],
           [3, 1.1],
         ),
-        column([panel(view("training-metrics")), panel(view("model-inspector"))], [1, 1]),
+        column([panel(view("training-metrics"), view("run-comparison")), panel(view("model-inspector"))], [1, 1]),
       ],
       [1.15, 3, 1.6],
     ),
@@ -42,9 +42,9 @@ export const WORKSPACES: readonly WorkspacePreset[] = [
     name: "Experiments",
     icon: "layers",
     description: "Runs side by side: metrics, comparisons and logs.",
-    version: 1,
+    version: 2,
     layout: row(
-      [panel(view("experiment-explorer")), column([stage(panel(view("training-metrics"))), panel(view("execution-logs"))], [3, 1.3])],
+      [panel(view("experiment-explorer")), column([stage(panel(view("training-metrics"), view("run-comparison"))), panel(view("execution-logs"))], [3, 1.3])],
       [1.3, 3],
     ),
   },
