@@ -49,6 +49,8 @@ pub fn run() {
     tauri::Builder::default()
         .manage(links::PendingLinks::default())
         .plugin(tauri_plugin_os::init())
+        // Start in the look Nexis Hub shares, if it shares one.
+        .plugin(nexis_family::shared_look("nexis-epoch"))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_epoch::init())
         .setup(move |app| {

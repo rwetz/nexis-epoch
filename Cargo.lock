@@ -1060,6 +1060,7 @@ name = "epoch-desktop"
 version = "0.4.0"
 dependencies = [
  "dirs 6.0.0",
+ "nexis-family",
  "serde",
  "serde_json",
  "tauri",
@@ -2445,6 +2446,17 @@ name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
+
+[[package]]
+name = "nexis-family"
+version = "0.1.0"
+source = "git+https://github.com/rwetz/nexis-design?rev=d3cd6d523efe8117b1bb52615506691b92a6ee28#d3cd6d523efe8117b1bb52615506691b92a6ee28"
+dependencies = [
+ "dirs 6.0.0",
+ "serde",
+ "serde_json",
+ "tauri",
+]
 
 [[package]]
 name = "nix"

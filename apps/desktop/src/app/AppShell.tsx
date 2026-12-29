@@ -1,6 +1,6 @@
 import { useNexisLinks } from "@epoch/features/links/links";
 import * as React from "react";
-import { CommandPalette, MOD_PROP, useCommandPaletteShortcut, WindowResizeEdges } from "@nexis/design";
+import { CommandPalette, GlassBackdrop, MOD_PROP, useCommandPaletteShortcut, WindowResizeEdges } from "@nexis/design";
 import { ConfirmHost } from "@epoch/components/confirm";
 import { chooseAndOpenProject, bootstrap } from "@epoch/features/projects/actions";
 import { WorkspaceHost } from "@epoch/features/workspace/WorkspaceHost";
@@ -59,7 +59,8 @@ export function AppShell() {
   return (
     // The window arrives like a Nexis tool window: it settles in, the title
     // bar drops, the body rises behind it (styles.css, "Entrances").
-    <div className="nexis-window-enter flex h-full flex-col bg-background text-foreground">
+    <div data-app-shell className="nexis-window-enter flex h-full flex-col bg-background text-foreground">
+      <GlassBackdrop />
       <WindowResizeEdges />
       <div className="nexis-shell-header">
         <TopBar onSearch={() => setPalette("search")} />

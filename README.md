@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="128" alt="Epoch logo">
+  <img src="assets/logo.png" width="128" alt="Epoch logo: a cream heptagram at the lowest point of coral contour lines, a loss landscape seen from above">
 </p>
 
 <h1 align="center">Nexis Epoch</h1>
