@@ -3,12 +3,12 @@
 Milestones are vertical slices: each ends with something a user can do on
 real data, verified in the running app.
 
-## M1 — Foundation (this scaffold)
+## M1: Foundation (this scaffold)
 
 Shell, workspace system, projects, TOML studio, dataset preview, SQL, Nexis
 ML import, settings. See the README's status table for what is verified.
 
-## M2 — Run things
+## M2: Run things
 
 The point at which Epoch stops being read-only.
 
@@ -26,7 +26,7 @@ The point at which Epoch stops being read-only.
 - Execution metadata per run: interpreter, package versions (`pip freeze`
   output captured at launch), git commit and dirty state, hardware.
 
-## M3 — Configuration and models
+## M3: Configuration and models
 
 - Schema-driven forms for known configs: Nexis ML `train.toml` keys first
   (the catalogue in Nexis's `hyperparams.ts`), then JSON-Schema files a
@@ -37,14 +37,14 @@ The point at which Epoch stops being read-only.
   `epoch-core::model_file`). Next: architecture diagram from config, from
   the ONNX graph, or from the `weights` artifact.
 
-## M4 — Data, deeper
+## M4: Data, deeper
 
 - SQLite databases and remote connections (credentials in the OS keychain).
 - Image and text datasets (folder-per-class, sample grids).
 - Distributions, correlation heatmaps, per-column histograms from DuckDB.
 - Polars transforms as a pipeline step; the Pipelines page.
 
-## M5 — Comparison and reproducibility
+## M5: Comparison and reproducibility
 
 - Run comparison table (hyperparameter diff + final metrics), parallel
   coordinates, run grouping.

@@ -260,7 +260,7 @@ pub(crate) fn scalar_of(value: &Value) -> Option<ScalarValue> {
 mod tests {
     use super::*;
 
-    const TRAIN: &str = r#"# nexis-ml-rs — an MLP over tabular data.
+    const TRAIN: &str = r#"# nexis-ml-rs: an MLP over tabular data.
 [train]
 epochs = 30
 lr = 0.2

@@ -60,7 +60,7 @@ async function follow(link: EpochLink): Promise<void> {
       useApp.getState().goTo({ kind: "workspace", workspace: "experiments" });
       useExperiments.getState().select(run.runDir, "replace");
     } else {
-      toast.warning("Run not found", { description: `${link.run} isn't indexed yet — try Rescan project.` });
+      toast.warning("Run not found", { description: `${link.run} isn't indexed yet: try Rescan project.` });
     }
   } else if (!link.dataset) {
     useApp.getState().goTo({ kind: "workspace", workspace: "experiments" });

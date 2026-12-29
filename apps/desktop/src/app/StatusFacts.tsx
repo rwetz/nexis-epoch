@@ -62,7 +62,7 @@ export function StatusFacts() {
             }
             live
           >
-            {sys ? `${sys.runningQueries} running` : "—"}
+            {sys ? `${sys.runningQueries} running` : "–"}
           </StatusItem>
           {sys && (
             <StatusItem icon="cpu" live title={`${sys.cpuCount} logical CPUs · ${sys.memoryUsedMb} / ${sys.memoryTotalMb} MB RAM`}>
