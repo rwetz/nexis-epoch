@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-experiment-detail"
+description = "Enables the experiment_detail command without any pre-configured scope."
+commands.allow = ["experiment_detail"]
+
+[[permission]]
+identifier = "deny-experiment-detail"
+description = "Denies the experiment_detail command without any pre-configured scope."
+commands.deny = ["experiment_detail"]

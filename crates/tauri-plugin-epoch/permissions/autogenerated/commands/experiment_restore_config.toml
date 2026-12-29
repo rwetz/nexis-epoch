@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-experiment-restore-config"
+description = "Enables the experiment_restore_config command without any pre-configured scope."
+commands.allow = ["experiment_restore_config"]
+
+[[permission]]
+identifier = "deny-experiment-restore-config"
+description = "Denies the experiment_restore_config command without any pre-configured scope."
+commands.deny = ["experiment_restore_config"]

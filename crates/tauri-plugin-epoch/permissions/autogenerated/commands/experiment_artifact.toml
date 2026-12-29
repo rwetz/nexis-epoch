@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-experiment-artifact"
+description = "Enables the experiment_artifact command without any pre-configured scope."
+commands.allow = ["experiment_artifact"]
+
+[[permission]]
+identifier = "deny-experiment-artifact"
+description = "Denies the experiment_artifact command without any pre-configured scope."
+commands.deny = ["experiment_artifact"]
