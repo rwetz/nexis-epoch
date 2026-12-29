@@ -7,6 +7,7 @@ import { definePanel, noParams } from "@epoch/features/workspace/registry";
 import { formatMetric } from "@epoch/lib/format";
 import { errorMessage } from "@epoch/lib/ipc";
 import type { IndexedRun } from "@epoch/types/backend";
+import { togglePin } from "./notes";
 import { MAX_SELECTED, runLabel, useExperiments } from "./store";
 import { benchmarkInPulse, NEXIS_TOOLS, openInSynapse } from "@epoch/features/links/links";
 
@@ -158,7 +159,22 @@ function ExperimentExplorer() {
                       <span className="truncate font-mono text-[11.5px] text-foreground" title={run.runDir}>
                         {runLabel(run)}
                       </span>
-                      {run.pinned && <Icon name="pin" size={11} active className="shrink-0 text-brand" />}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void togglePin(run);
+                        }}
+                        aria-pressed={run.pinned}
+                        aria-label={run.pinned ? `Unpin ${run.runId}` : `Pin ${run.runId}`}
+                        title={run.pinned ? "Unpin (writes the run's notes.json)" : "Pin to the top (writes the run's notes.json)"}
+                        className={cn(
+                          "ml-auto grid size-4 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground focus-visible:opacity-100",
+                          run.pinned ? "text-brand hover:text-brand" : "opacity-0 group-hover:opacity-100",
+                        )}
+                      >
+                        <Icon name="pin" size={11} active={run.pinned} />
+                      </button>
                     </div>
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-muted-foreground">
                       <span>{statusLabel(run.status)}</span>
@@ -211,5 +227,5 @@ export const experimentExplorerPanel = definePanel({
   placement: "side",
   singleton: true,
   maturity: "partial",
-  limitations: "Reads Nexis ML run stores. Launching runs and other experiment formats are planned.",
+  limitations: "Reads Nexis ML run stores; writes only a run's notes.json, when you pin or save notes. Launching runs and other experiment formats are planned.",
 });

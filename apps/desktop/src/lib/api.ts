@@ -8,6 +8,9 @@ import type {
   DatasetInfo,
   DirListing,
   FileIndex,
+  FormField,
+  FormSchema,
+  FormState,
   IndexedRun,
   IndexStats,
   ModelFileInfo,
@@ -21,7 +24,9 @@ import type {
   QueryResult,
   RecentProject,
   RunDetail,
+  RunNotes,
   ScalarValue,
+  SchemaLookup,
   SystemStatus,
   TextFile,
 } from "@epoch/types/backend";
@@ -52,6 +57,11 @@ export const api = {
   tomlParse: (text: string) => call<ParseReport>("toml_parse", { text }),
   tomlSetValue: (text: string, path: PathSeg[], value: ScalarValue) =>
     call<string>("toml_set_value", { text, path, value }),
+  configSchema: (path: string, text: string) => call<SchemaLookup>("config_schema", { path, text }),
+  configForm: (text: string, schema: FormSchema) => call<FormState>("config_form", { text, schema }),
+  /** `input: null` removes the key (the tool's default applies). */
+  configFieldSet: (text: string, field: FormField, input: string | null) =>
+    call<string>("config_field_set", { text, field, input }),
 
   datasetDescribe: (path: string, queryId?: string) => call<DatasetInfo>("dataset_describe", { path, queryId }),
   datasetPage: (path: string, request: PageRequest, queryId?: string) =>
@@ -66,6 +76,9 @@ export const api = {
   experimentDetail: (runDir: string) => call<RunDetail>("experiment_detail", { runDir }),
   experimentArtifact: (runDir: string, path: string) =>
     call<unknown>("experiment_artifact", { runDir, path }),
+  /** Writes the run's notes.json. Only from an explicit user action. */
+  experimentNotesSave: (runDir: string, expected: RunNotes, notes: RunNotes) =>
+    call<RunNotes>("experiment_notes_save", { runDir, expected, notes }),
 
   modelInspect: (path: string) => call<ModelFileInfo>("model_inspect", { path }),
 

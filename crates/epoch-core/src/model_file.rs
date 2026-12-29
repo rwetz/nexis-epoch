@@ -12,9 +12,10 @@
 //!
 //! Nothing here runs a model or links a runtime. The protobuf reader knows
 //! only the handful of ONNX fields Epoch shows (ir/opset versions, producer,
-//! graph inputs/outputs with shapes, initializer names/dtypes/dims, operator
-//! counts) and skips every other field by its wire type, which is the
-//! protobuf forward-compatibility rule.
+//! graph inputs/outputs with shapes, initializer names/dtypes/dims, and each
+//! node's operator and input/output names, for the architecture view) and
+//! skips every other field by its wire type, which is the protobuf
+//! forward-compatibility rule.
 
 use crate::error::{CoreError, Result};
 use crate::paths::ProjectRoot;
@@ -31,6 +32,12 @@ const MAX_SAFETENSORS_HEADER: u64 = 100 * 1024 * 1024;
 const MAX_INLINE_MESSAGE: u64 = 16 * 1024 * 1024;
 /// Tensors listed individually; parameter totals still count every one.
 pub const MAX_LISTED_TENSORS: usize = 4000;
+/// Graph nodes kept for the architecture view; counts still cover all.
+pub const MAX_GRAPH_NODES: usize = 3000;
+/// Inputs or outputs kept per node (a `Concat` can have hundreds).
+pub const MAX_NODE_EDGES: usize = 64;
+/// Longer value names are cut (they are labels and edge keys, nothing more).
+const MAX_NAME_BYTES: usize = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,6 +77,22 @@ pub struct OpCount {
     pub count: u64,
 }
 
+/// One operator in the graph, with the values it reads and writes.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnnxNode {
+    pub name: String,
+    pub op: String,
+    /// Empty for the default (`ai.onnx`) domain.
+    pub domain: String,
+    /// Values computed by other nodes or fed by the caller, in order.
+    /// Empty names (ONNX's "optional input left out") are dropped.
+    pub inputs: Vec<String>,
+    /// Inputs that are initializers: the node's weights.
+    pub params: Vec<String>,
+    pub outputs: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct OnnxInfo {
@@ -83,6 +106,11 @@ pub struct OnnxInfo {
     pub node_count: u64,
     /// Operator types by frequency, most used first.
     pub ops: Vec<OpCount>,
+    /// The first [`MAX_GRAPH_NODES`] nodes in file order (ONNX requires
+    /// topological order). Subgraphs (`If`/`Loop` bodies) aren't expanded.
+    pub nodes: Vec<OnnxNode>,
+    /// More nodes than [`MAX_GRAPH_NODES`]; `node_count` has them all.
+    pub nodes_truncated: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -521,15 +549,36 @@ fn value_info(buf: &[u8]) -> R<TensorInfo> {
     })
 }
 
-/// `NodeProto` → its operator type (field 4).
-fn node_op(buf: &[u8]) -> R<String> {
+fn value_name(b: &[u8]) -> String {
+    text(&b[..b.len().min(MAX_NAME_BYTES)])
+}
+
+/// `NodeProto`: input (1), output (2), name (3), op_type (4), domain (7).
+fn read_node(buf: &[u8]) -> R<OnnxNode> {
+    let mut node = OnnxNode {
+        name: String::new(),
+        op: "?".into(),
+        domain: String::new(),
+        inputs: Vec::new(),
+        params: Vec::new(),
+        outputs: Vec::new(),
+    };
     let mut m = Slice::new(buf);
     while let Some((f, v)) = m.next()? {
-        if let (4, Value::Bytes(b)) = (f, v) {
-            return Ok(text(b));
+        match (f, v) {
+            (1, Value::Bytes(b)) if !b.is_empty() && node.inputs.len() < MAX_NODE_EDGES => {
+                node.inputs.push(value_name(b))
+            }
+            (2, Value::Bytes(b)) if !b.is_empty() && node.outputs.len() < MAX_NODE_EDGES => {
+                node.outputs.push(value_name(b))
+            }
+            (3, Value::Bytes(b)) => node.name = value_name(b),
+            (4, Value::Bytes(b)) => node.op = text(b),
+            (7, Value::Bytes(b)) => node.domain = text(b),
+            _ => {}
         }
     }
-    Ok("?".into())
+    Ok(node)
 }
 
 /// A packed or unpacked repeated int64 field, appended to `out`.
@@ -558,7 +607,7 @@ fn read_initializer<Rd: Read + Seek>(
     s: &mut Stream<'_, Rd>,
     end: u64,
     weights: &mut Weights,
-) -> R<()> {
+) -> R<String> {
     let mut dims = Vec::new();
     let mut dtype = "?".to_owned();
     let mut name = String::new();
@@ -577,8 +626,9 @@ fn read_initializer<Rd: Read + Seek>(
         .iter()
         .map(|d| d.map_or_else(|| "?".to_owned(), |d| d.to_string()))
         .collect();
+    let key = name.clone();
     weights.push(name, dtype, &dims, shape);
-    Ok(())
+    Ok(key)
 }
 
 fn read_onnx<Rd: Read + Seek>(r: &mut Rd, size: u64) -> R<ModelFileInfo> {
@@ -594,9 +644,13 @@ fn read_onnx<Rd: Read + Seek>(r: &mut Rd, size: u64) -> R<ModelFileInfo> {
         outputs: Vec::new(),
         node_count: 0,
         ops: Vec::new(),
+        nodes: Vec::new(),
+        nodes_truncated: false,
     };
     let mut ops: BTreeMap<String, u64> = BTreeMap::new();
-    let mut initializer_names: Vec<String> = Vec::new();
+    // Every initializer's name (not only the listed ones), to tell a node's
+    // weights from its data inputs.
+    let mut initializer_names: std::collections::HashSet<String> = Default::default();
     let mut saw_graph = false;
     let mut producer_version = None;
 
@@ -618,9 +672,14 @@ fn read_onnx<Rd: Read + Seek>(r: &mut Rd, size: u64) -> R<ModelFileInfo> {
                     match (g, gw) {
                         (1, WIRE_LEN) => {
                             let n = s.varint()?;
-                            let op = node_op(&s.bytes(n)?)?;
+                            let node = read_node(&s.bytes(n)?)?;
                             onnx.node_count += 1;
-                            *ops.entry(op).or_default() += 1;
+                            *ops.entry(node.op.clone()).or_default() += 1;
+                            if onnx.nodes.len() < MAX_GRAPH_NODES {
+                                onnx.nodes.push(node);
+                            } else {
+                                onnx.nodes_truncated = true;
+                            }
                         }
                         (2, WIRE_LEN) => {
                             let n = s.varint()?;
@@ -628,11 +687,8 @@ fn read_onnx<Rd: Read + Seek>(r: &mut Rd, size: u64) -> R<ModelFileInfo> {
                         }
                         (5, WIRE_LEN) => {
                             let end = s.sub(graph_end)?;
-                            let before = weights.tensors.len();
-                            read_initializer(&mut s, end, &mut weights)?;
-                            if let Some(t) = weights.tensors.get(before) {
-                                initializer_names.push(t.name.clone());
-                            }
+                            let name = read_initializer(&mut s, end, &mut weights)?;
+                            initializer_names.insert(name);
                         }
                         (11, WIRE_LEN) => {
                             let n = s.varint()?;
@@ -691,10 +747,14 @@ fn read_onnx<Rd: Read + Seek>(r: &mut Rd, size: u64) -> R<ModelFileInfo> {
     // Older exporters list every initializer as a graph input too; those
     // are weights, not the inputs a caller feeds.
     if !initializer_names.is_empty() {
-        let weights_named: std::collections::HashSet<&str> =
-            initializer_names.iter().map(String::as_str).collect();
-        onnx.inputs
-            .retain(|i| !weights_named.contains(i.name.as_str()));
+        onnx.inputs.retain(|i| !initializer_names.contains(&i.name));
+        for node in &mut onnx.nodes {
+            let (params, data): (Vec<String>, Vec<String>) = std::mem::take(&mut node.inputs)
+                .into_iter()
+                .partition(|i| initializer_names.contains(i));
+            node.inputs = data;
+            node.params = params;
+        }
     }
     let mut op_list: Vec<OpCount> = ops
         .into_iter()
@@ -791,9 +851,18 @@ mod tests {
 
     fn tiny_onnx() -> Vec<u8> {
         let mut graph = Vec::new();
-        for op in ["Gemm", "Relu", "Gemm"] {
+        let wiring: [(&str, &[&str], &str); 3] = [
+            ("Gemm", &["input", "fc.weight", "fc.bias"], "h"),
+            ("Relu", &["h"], "a"),
+            ("Gemm", &["a", "", "fc.bias"], "logits"),
+        ];
+        for (i, (op, inputs, output)) in wiring.iter().enumerate() {
             let mut node = Vec::new();
-            len(1, b"x", &mut node);
+            for input in *inputs {
+                len(1, input.as_bytes(), &mut node);
+            }
+            len(2, output.as_bytes(), &mut node);
+            len(3, format!("n{i}").as_bytes(), &mut node);
             len(4, op.as_bytes(), &mut node);
             len(1, &node, &mut graph);
         }
@@ -860,6 +929,15 @@ mod tests {
             }
         );
         assert_eq!(onnx.inputs.len(), 1, "weights listed as inputs are dropped");
+        assert_eq!(onnx.nodes.len(), 3);
+        assert!(!onnx.nodes_truncated);
+        let first = &onnx.nodes[0];
+        assert_eq!((first.name.as_str(), first.op.as_str()), ("n0", "Gemm"));
+        assert_eq!(first.inputs, ["input"]);
+        assert_eq!(first.params, ["fc.weight", "fc.bias"]);
+        assert_eq!(first.outputs, ["h"]);
+        // An omitted optional input ("") is dropped, not drawn as an edge.
+        assert_eq!(onnx.nodes[2].inputs, ["a"]);
         assert_eq!(onnx.inputs[0].shape, vec!["batch", "3"]);
         assert_eq!(onnx.inputs[0].elements, None);
         assert_eq!(onnx.outputs[0].name, "logits");

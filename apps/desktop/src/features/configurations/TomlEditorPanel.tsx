@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Badge, Button, cn, Icon, toast } from "@nexis/design";
+import { Badge, Button, cn, Icon, Segmented, toast } from "@nexis/design";
 import { confirmAction } from "@epoch/components/confirm";
 import { CodeEditor, type CodeEditorHandle } from "@epoch/components/editor/CodeEditor";
 import { PanelToolbar, ToolbarButton, ToolbarTitle } from "@epoch/components/PanelToolbar";
@@ -10,7 +10,8 @@ import { definePanel, stringParams } from "@epoch/features/workspace/registry";
 import { api } from "@epoch/lib/api";
 import { basename } from "@epoch/lib/fileIcons";
 import { BackendError, errorMessage } from "@epoch/lib/ipc";
-import type { ParseReport, ScalarValue, TomlNode } from "@epoch/types/backend";
+import type { FormField, FormState, ParseReport, ScalarValue, SchemaLookup, TomlNode } from "@epoch/types/backend";
+import { ConfigForm, schemaDirective } from "./ConfigForm";
 import { TomlInspector } from "./TomlInspector";
 
 type Loaded = { savedText: string; hash: string };
@@ -57,6 +58,12 @@ function TomlFile({ path }: { path: string }) {
   const [lastTree, setLastTree] = React.useState<TomlNode[]>([]);
   const [saving, setSaving] = React.useState(false);
   const [showInspector, setShowInspector] = React.useState(true);
+  const [lookup, setLookup] = React.useState<SchemaLookup | null>(null);
+  const [formState, setFormState] = React.useState<FormState | null>(null);
+  const [view, setView] = React.useState<"form" | "structure">("form");
+  // Latest text, for form edits that resolve after more typing.
+  const textRef = React.useRef(text);
+  textRef.current = text;
 
   const load = React.useCallback(async () => {
     setLoadError(null);
@@ -81,6 +88,33 @@ function TomlFile({ path }: { path: string }) {
     }, 150);
     return () => clearTimeout(id);
   }, [text, loaded]);
+
+  // Which form this file gets; looked up again when its #:schema line changes.
+  const directive = loaded ? schemaDirective(text) : null;
+  React.useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    api.configSchema(path, textRef.current).then(
+      (l) => !cancelled && setLookup(l),
+      () => !cancelled && setLookup(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [path, directive, loaded !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The form's values come from the text, re-read as it changes.
+  const schema = lookup?.schema ?? null;
+  React.useEffect(() => {
+    if (!schema) {
+      setFormState(null);
+      return;
+    }
+    const id = setTimeout(() => {
+      api.configForm(text, schema).then(setFormState, () => {});
+    }, 150);
+    return () => clearTimeout(id);
+  }, [text, schema]);
 
   const dirty = loaded !== null && text !== loaded.savedText;
   React.useEffect(() => panel.setDirty(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,6 +171,15 @@ function TomlFile({ path }: { path: string }) {
     }
   };
 
+  const setField = async (field: FormField, input: string | null): Promise<string | null> => {
+    try {
+      setText(await api.configFieldSet(textRef.current, field, input));
+      return null;
+    } catch (e) {
+      return errorMessage(e);
+    }
+  };
+
   if (loadError) return <ErrorState error={loadError} onRetry={() => void load()} />;
   if (!loaded) return <LoadingState label={`Opening ${basename(path)}…`} />;
 
@@ -155,7 +198,7 @@ function TomlFile({ path }: { path: string }) {
         )}
         <span className="flex-1" />
         <ToolbarButton icon="refresh" label="Reload from disk" onClick={() => void reload()} />
-        <ToolbarButton icon="outline" label="Structure" active={showInspector} onClick={() => setShowInspector((s) => !s)} />
+        <ToolbarButton icon="outline" label={schema ? "Form and structure" : "Structure"} active={showInspector} onClick={() => setShowInspector((s) => !s)} />
         <Button size="xs" variant={dirty ? "brand" : "ghost"} disabled={!dirty || saving} onClick={() => void save()}>
           <Icon name="save" /> {saving ? "Saving…" : "Save"}
         </Button>
@@ -186,13 +229,29 @@ function TomlFile({ path }: { path: string }) {
           )}
         </div>
         {showInspector && (
-          <aside className="flex w-72 shrink-0 flex-col border-l border-border/60 bg-sidebar/30">
-            <div className="flex h-8 shrink-0 items-center justify-between px-3 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
-              Structure
+          <aside className="flex w-80 shrink-0 flex-col border-l border-border/60 bg-sidebar/30">
+            <div className="flex h-8 shrink-0 items-center justify-between gap-2 px-2 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
+              {schema ? (
+                <Segmented
+                  label="Side view"
+                  size="sm"
+                  value={view}
+                  onChange={setView}
+                  className="normal-case tracking-normal"
+                  segments={[
+                    { id: "form", label: "Form" },
+                    { id: "structure", label: "Structure" },
+                  ]}
+                />
+              ) : (
+                <span className="px-1">Structure</span>
+              )}
               {report && !report.ok && <span className="normal-case tracking-normal">read-only until fixed</span>}
             </div>
             <div className={cn("nexis-scrollbar min-h-0 flex-1 overflow-y-auto px-1", report && !report.ok && "opacity-60")}>
-              {lastTree.length === 0 ? (
+              {schema && view === "form" ? (
+                <ConfigForm schema={schema} state={formState} note={lookup?.note ?? null} onSet={setField} onReveal={(l) => editor.current?.goToLine(l)} />
+              ) : lastTree.length === 0 ? (
                 <p className="px-3 py-4 text-xs text-muted-foreground">{report?.ok ? "The document is empty." : "Waiting for a valid document."}</p>
               ) : (
                 <TomlInspector tree={lastTree} editable={!!report?.ok} onEdit={(n, v) => void edit(n, v)} onReveal={(l) => editor.current?.goToLine(l)} />
@@ -218,5 +277,5 @@ export const tomlEditorPanel = definePanel({
   tabTitle: (p) => (p.path ? basename(p.path) : null),
   placement: "stage",
   maturity: "partial",
-  limitations: "Schema-driven forms for known configs (train.toml) are planned; today values are edited generically.",
+  limitations: "Forms for Nexis ML train.toml and for JSON Schemas a project provides (#:schema or <name>.schema.json); other files are edited generically.",
 });

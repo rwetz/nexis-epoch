@@ -26,16 +26,18 @@ The point at which Epoch stops being read-only.
 - Execution metadata per run: interpreter, package versions (`pip freeze`
   output captured at launch), git commit and dirty state, hardware.
 
-## M3 — Configuration and models
+## M3 — Configuration and models (done; not yet hand-tested in the app)
 
-- Schema-driven forms for known configs: Nexis ML `train.toml` keys first
-  (the catalogue in Nexis's `hyperparams.ts`), then JSON-Schema files a
-  project provides. Form and source stay in sync through the
-  format-preserving editor.
-- Edit run notes, tags and pins (writes `notes.json`, the Nexis format).
-- ~~Model Inspector: Safetensors and ONNX header reading~~ (done in 0.4.0:
-  `epoch-core::model_file`). Next: architecture diagram from config, from
-  the ONNX graph, or from the `weights` artifact.
+- ~~Schema-driven forms for known configs~~: Nexis ML `train.toml` keys
+  (the catalogue in Nexis's `hyperparams.ts`/`glossary.ts`, plus Axon 0.9's
+  `[data]` keys and `[train] class_weights`), then JSON-Schema files a
+  project provides (`#:schema`, `<name>.schema.json`). Form and source stay
+  in sync through the format-preserving editor (`epoch-config::form`).
+- ~~Edit run notes, tags and pins~~ (writes `notes.json`, the Nexis format,
+  atomically and only on Save/Pin; `epoch-core::nexis_ml::notes`).
+- ~~Model Inspector: Safetensors and ONNX header reading~~ (0.4.0) and
+  ~~an architecture view~~ from the ONNX graph and from a run's config.
+  Left: drawing from the `weights` artifact; Safetensors layer grouping.
 
 ## M4 — Data, deeper
 

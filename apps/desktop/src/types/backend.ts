@@ -114,6 +114,54 @@ export type Diagnostic = {
 
 export type ParseReport = { ok: boolean; diagnostics: Diagnostic[]; tree: TomlNode[] };
 
+// epoch-config::form
+
+export type FieldInput =
+  | { kind: "integer"; min: number | null; max: number | null }
+  | { kind: "float"; min: number | null; max: number | null }
+  | { kind: "string" }
+  | { kind: "boolean" }
+  | { kind: "enum"; options: string[] }
+  | { kind: "integer_list"; min: number | null }
+  | { kind: "string_list" };
+
+export type FormField = {
+  /** The TOML table, or "" for a top-level key. */
+  section: string;
+  key: string;
+  label: string;
+  help: string | null;
+  input: FieldInput;
+  /** The tool's value when the key is absent, as display text. */
+  default: string | null;
+};
+
+export type FormSection = { key: string; title: string; description: string | null; fields: FormField[] };
+
+export type SchemaSource = { kind: "builtin"; id: string } | { kind: "project"; path: string };
+
+export type FormSchema = {
+  title: string;
+  description: string | null;
+  source: SchemaSource;
+  sections: FormSection[];
+  /** Properties the form can't edit; they stay editable in the source. */
+  skipped: string[];
+};
+
+export type SchemaLookup = { schema: FormSchema | null; note: string | null };
+
+export type FieldState = {
+  /** `section.key`, or `key` at the top level. */
+  id: string;
+  present: boolean;
+  display: string | null;
+  issue: string | null;
+  line: number | null;
+};
+
+export type FormState = { ok: boolean; fields: FieldState[]; otherKeys: { id: string; line: number | null }[] };
+
 // ── Data ────────────────────────────────────────────────────────────────
 
 export type Column = { name: string; dataType: string };
@@ -201,9 +249,27 @@ export type RunRecord = {
   totalEpochs: number | null;
   lastEpoch: number | null;
   metrics: Record<string, MetricStats>;
-  notes: { note: string; tags: string[]; pinned: boolean };
+  notes: RunNotes;
   sourceModifiedMs: number;
 };
+
+/** A run's `notes.json` (the Nexis format). */
+export type RunNotes = { note: string; tags: string[]; pinned: boolean };
+
+// epoch-core::nexis_ml::architecture
+
+export type LayerKind = "input" | "dense" | "conv" | "embedding" | "attention" | "output";
+
+export type LayerSpec = {
+  kind: LayerKind;
+  label: string;
+  units: number | null;
+  detail: string | null;
+  /** This row stands for this many identical layers. */
+  repeat: number;
+};
+
+export type ConfigArchitecture = { family: "mlp" | "cnn" | "transformer"; layers: LayerSpec[] };
 
 export type MetricSeries = { name: string; points: [number, number][]; decimated: boolean };
 export type LogLine = { level: string; msg: string; epoch: number | null };
@@ -220,6 +286,7 @@ export type FileInfo = { name: string; size: number };
 export type RunDetail = {
   record: RunRecord;
   config: unknown;
+  architecture: ConfigArchitecture | null;
   series: MetricSeries[];
   logs: LogLine[];
   samples: SampleOutput[];
@@ -276,6 +343,18 @@ export type TensorInfo = {
   elements: number | null;
 };
 
+export type OnnxNode = {
+  name: string;
+  op: string;
+  /** "" for the default ai.onnx domain. */
+  domain: string;
+  /** Values from other nodes or the caller (not weights). */
+  inputs: string[];
+  /** Inputs that are initializers: the node's weights. */
+  params: string[];
+  outputs: string[];
+};
+
 export type OnnxInfo = {
   irVersion: number | null;
   opsets: [string, number][];
@@ -285,6 +364,9 @@ export type OnnxInfo = {
   outputs: TensorInfo[];
   nodeCount: number;
   ops: { op: string; count: number }[];
+  /** The first 3000 nodes, in file (topological) order. */
+  nodes: OnnxNode[];
+  nodesTruncated: boolean;
 };
 
 export type ModelFileInfo = {
