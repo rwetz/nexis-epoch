@@ -73,6 +73,8 @@ pub struct AppState {
     pub system: Mutex<crate::commands::system::SystemProbe>,
     /// Jobs started from this app (training, scripts); see commands/jobs.rs.
     pub jobs: epoch_runtime::LocalRuntime,
+    /// What each running job started with, until its run is known.
+    pub launched: Mutex<HashMap<u64, crate::commands::jobs::RunMetadata>>,
 }
 
 impl AppState {

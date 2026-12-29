@@ -86,8 +86,18 @@ export const useExperiments = create<ExperimentStore>((set, get) => ({
   },
 }));
 
-/** A run's short display name: the run id without its timestamp prefix. */
+const RUN_ID = /^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})-(.+)$/;
+
+/** A run id's name and when it started: "tabular-4" and "Dec 3, 03:53". */
+export function runParts(run: Pick<IndexedRun, "runId">): { name: string; when: string | null } {
+  const m = RUN_ID.exec(run.runId);
+  if (!m) return { name: run.runId, when: null };
+  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return { name: m[6], when: `${day}, ${m[4]}:${m[5]}` };
+}
+
+/** A run's short display name on one line. */
 export function runLabel(run: Pick<IndexedRun, "runId">): string {
-  const m = /^\d{4}-\d{2}-\d{2}-\d{4}-(.+)$/.exec(run.runId);
-  return m ? `${m[1]} · ${run.runId.slice(5, 10)} ${run.runId.slice(11, 13)}:${run.runId.slice(13, 15)}` : run.runId;
+  const { name, when } = runParts(run);
+  return when ? `${name} · ${when}` : name;
 }

@@ -10,8 +10,7 @@ ML import, settings. See the README's status table for what is verified.
 
 ## M2: Run things
 
-The point at which Epoch stops being read-only. Done except the last
-bullet; the README's status table says what has been verified.
+The point at which Epoch stops being read-only. Done; the README's status table says what has been verified.
 
 - ~~`epoch-runtime` local process runtime: spawn outside the UI process, stream
   stdout/stderr line by line, parse Nexis ML protocol events live, graceful
@@ -24,9 +23,9 @@ bullet; the README's status table says what has been verified.
   (`CommandPlan`).~~
 - ~~Live Training Metrics and Execution Logs for running jobs; a jobs list in
   the status bar; runs land in the index as they finish.~~
-- Still open: the concurrency limit as a setting (fixed at two), and
-  execution metadata per run: interpreter, package versions (`pip freeze`
-  output captured at launch), git commit and dirty state, hardware.
+- ~~The concurrency limit as a setting, and execution metadata per run:
+  interpreter, package versions (read from the environment's files, nothing
+  is launched), git commit and dirty state, hardware.~~
 
 ## M3: Configuration and models (done; not yet hand-tested in the app)
 
@@ -39,20 +38,21 @@ bullet; the README's status table says what has been verified.
   atomically and only on Save/Pin; `epoch-core::nexis_ml::notes`).
 - ~~Model Inspector: Safetensors and ONNX header reading~~ (0.4.0) and
   ~~an architecture view~~ from the ONNX graph and from a run's config.
-  Left: drawing from the `weights` artifact; Safetensors layer grouping.
+  ~~Weight heatmaps from the `weights` artifact; Safetensors layer grouping.~~
 
 ## M4: Data, deeper
 
-- SQLite databases and remote connections (credentials in the OS keychain).
-- Image and text datasets (folder-per-class, sample grids).
-- Distributions, correlation heatmaps, per-column histograms from DuckDB.
-- Polars transforms as a pipeline step; the Pipelines page.
+- ~~SQLite databases~~. Left: remote connections (credentials in the OS
+  keychain).
+- ~~Image and text datasets (folder-per-class, sample grids).~~
+- ~~Distributions, correlation heatmaps, per-column histograms from DuckDB.~~
+- ~~The Pipelines page.~~ Steps run on DuckDB, so Polars was not needed.
 
 ## M5: Comparison and reproducibility
 
-- Run comparison table (hyperparameter diff + final metrics), parallel
-  coordinates, run grouping.
-- Re-run with the exact snapshot of a past run.
+- ~~Run comparison table (hyperparameter diff + final metrics), parallel
+  coordinates, run grouping.~~
+- ~~Re-run with the exact snapshot of a past run.~~
 - Generated frontend types from Rust (`ts-rs`/`specta`), replacing the
   hand-kept mirror.
 

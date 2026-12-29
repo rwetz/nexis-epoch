@@ -127,7 +127,7 @@ function ExecutionLogs() {
             />
           )}
           {detail && (
-            <div className="shrink-0 border-t border-border/60 px-2 py-1 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+            <div className="shrink-0 border-t border-border/60 px-2 py-1 text-[11px] text-muted-foreground tabular-nums">
               {detail.eventCount} events
               {detail.skippedLines > 0 && ` · ${detail.skippedLines} unreadable lines skipped`}
               {detail.logsTruncated && " · log truncated"}

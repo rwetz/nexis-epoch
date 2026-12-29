@@ -83,8 +83,6 @@ is used by Epoch too. Epoch never downloads or installs an engine.
 
 - **`serve`/Playground, HTML report, ONNX export.** Nexis features with no
   Epoch equivalent yet.
-- **The `weights` artifact** (per-epoch dense weights) is listed but not drawn.
-  The Model panel draws the network from the run's config instead.
 
 ## Editing notes, tags and pins
 

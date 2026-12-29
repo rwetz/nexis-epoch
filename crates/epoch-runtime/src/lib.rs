@@ -22,6 +22,7 @@
 pub mod engine;
 mod lines;
 mod local;
+pub mod metadata;
 pub mod prepare;
 mod sys;
 

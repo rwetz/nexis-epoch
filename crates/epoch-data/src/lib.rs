@@ -11,6 +11,9 @@
 //! any of that. Each query runs under a memory limit, a row cap, a timeout,
 //! and can be cancelled from another thread.
 
+mod pipeline;
+mod profile;
+mod sqlite;
 mod values;
 
 use std::path::{Path, PathBuf};
@@ -24,6 +27,9 @@ use serde::{Deserialize, Serialize};
 use epoch_core::fs::FileKind;
 use epoch_core::ProjectRoot;
 
+pub use pipeline::{Exported, FillWith, Pipeline, PipelinePreview, Scaling, StageInfo, Step};
+pub use profile::{Bin, ColumnProfile, Correlation, Profile, Shape, TopValue};
+pub use sqlite::{SqliteTable, TABLE_SEPARATOR};
 pub use values::to_json;
 
 #[derive(Debug, thiserror::Error)]
@@ -89,6 +95,17 @@ pub struct DataEngine {
     base: std::sync::Mutex<Connection>,
     root: PathBuf,
     limits: Limits,
+    /// Imported SQLite tables: what each copy was made from.
+    imports: std::sync::Mutex<Vec<Import>>,
+}
+
+/// A SQLite table copied into the engine, valid while the file is unchanged.
+#[derive(Clone, PartialEq)]
+struct Import {
+    path: PathBuf,
+    table: String,
+    modified: Option<std::time::SystemTime>,
+    size: u64,
 }
 
 /// A SQL string literal.
@@ -128,6 +145,7 @@ impl DataEngine {
             base: std::sync::Mutex::new(base),
             root: root_path,
             limits,
+            imports: std::sync::Mutex::new(Vec::new()),
         })
     }
 
@@ -212,8 +230,11 @@ impl DataEngine {
         }
     }
 
-    /// A table function reading `rel` (relative to the project root).
+    /// What to select from for `rel` (relative to the project root).
     fn source(&self, rel: &str) -> Result<(String, FileKind, PathBuf)> {
+        if let Some((file, table)) = rel.split_once(TABLE_SEPARATOR) {
+            return self.sqlite_source(file, table);
+        }
         let root = ProjectRoot::open(&self.root)?;
         let path = root.resolve(rel)?;
         if !path.is_file() {
@@ -232,6 +253,11 @@ impl DataEngine {
             FileKind::Parquet => format!("read_parquet({lit})"),
             FileKind::Json => format!("read_json({lit})"),
             FileKind::Jsonl => format!("read_json({lit}, format = 'newline_delimited')"),
+            FileKind::Sqlite => {
+                return Err(DataError::Invalid(format!(
+                    "{rel} is a database: choose one of its tables"
+                )))
+            }
             _ => {
                 return Err(DataError::Invalid(format!(
                     "{rel}: not a CSV, Parquet or JSON file"
@@ -239,6 +265,48 @@ impl DataEngine {
             }
         };
         Ok((sql, kind, path))
+    }
+
+    fn file(&self, rel: &str) -> Result<PathBuf> {
+        let path = ProjectRoot::open(&self.root)?.resolve(rel)?;
+        if path.is_file() {
+            Ok(path)
+        } else {
+            Err(epoch_core::CoreError::NotFound { path }.into())
+        }
+    }
+
+    /// The tables in a SQLite file of the project.
+    pub fn sqlite_tables(&self, rel: &str) -> Result<Vec<SqliteTable>> {
+        sqlite::tables(&self.file(rel)?)
+    }
+
+    /// The engine's copy of a SQLite table, made or refreshed as needed.
+    fn sqlite_source(&self, file: &str, table: &str) -> Result<(String, FileKind, PathBuf)> {
+        let path = self.file(file)?;
+        let meta = std::fs::metadata(&path).map_err(|e| epoch_core::CoreError::io(&path, e))?;
+        let wanted = Import {
+            path: path.clone(),
+            table: table.to_string(),
+            modified: meta.modified().ok(),
+            size: meta.len(),
+        };
+        // Held while importing, so a table asked for twice is copied once.
+        let mut imports = self.imports.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = imports
+            .iter()
+            .position(|i| i.path == wanted.path && i.table == wanted.table);
+        let fresh = slot.is_some_and(|i| imports[i] == wanted);
+        let index = slot.unwrap_or(imports.len());
+        let name = format!("t{index}");
+        if !fresh {
+            sqlite::import(&self.connection()?, &path, table, &name, &self.limits)?;
+            match slot {
+                Some(i) => imports[i] = wanted,
+                None => imports.push(wanted),
+            }
+        }
+        Ok((format!("{}.{name}", sqlite::SCHEMA), FileKind::Sqlite, path))
     }
 
     /// Column names and types, and the row count.

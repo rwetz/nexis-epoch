@@ -20,13 +20,14 @@ const LOADING_SUFFIX = "\u0000loading";
 /** Open a project file in the panel that understands it. */
 export function openFile(entry: Pick<DirEntry, "path" | "kind">): void {
   if (entry.kind === "toml") openPanel("toml-editor", { path: entry.path }, { reuse: "params" });
-  else if (isTabular(entry.kind)) openPanel("dataset-explorer", { path: entry.path }, { reuse: "params" });
+  // A folder only reaches here as a dataset (images or text by class).
+  else if (isTabular(entry.kind) || entry.kind === "directory") openPanel("dataset-explorer", { path: entry.path }, { reuse: "params" });
   else if (/\.(safetensors|onnx)$/i.test(entry.path)) openPanel("model-inspector", { path: entry.path }, { reuse: "params" });
   else if (entry.kind === "checkpoint")
     toast("Not read by Epoch", {
       description: `${entry.path}: PyTorch and pickle checkpoints can run code when loaded, so Epoch doesn't open them. Safetensors and ONNX files open in the Model panel.`,
     });
-  else toast("No viewer for this file yet", { description: `${entry.path}: Epoch opens TOML, CSV, Parquet, JSON, Safetensors and ONNX files.` });
+  else toast("No viewer for this file yet", { description: `${entry.path}: Epoch opens TOML, CSV, Parquet, JSON, SQLite, Safetensors and ONNX files.` });
 }
 
 function ProjectExplorer() {
@@ -69,7 +70,7 @@ function ProjectExplorer() {
           id: e.path,
           label: e.name,
           icon: fileIcon(e.kind, expanded.has(e.path)),
-          meta: isDir ? undefined : <span className="font-mono text-[10px] tabular-nums">{formatBytes(e.size)}</span>,
+          meta: isDir ? undefined : <span className="text-[11px] tabular-nums">{formatBytes(e.size)}</span>,
           // Folders show a chevron before their contents are known.
           children: isDir ? (dirs[e.path] ? build(e.path) : [{ id: e.path + LOADING_SUFFIX, label: "Loading…", icon: "loading" }]) : undefined,
         };

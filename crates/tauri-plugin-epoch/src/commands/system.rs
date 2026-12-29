@@ -1,8 +1,8 @@
 //! CPU, memory and (NVIDIA) GPU facts for the status bar.
 //!
 //! GPU figures come from `nvidia-smi`, a system tool, when it is on PATH.
-//! That is the only process Epoch starts on its own, and it never starts
-//! anything from a project.
+//! Epoch starts it on its own; nothing from a project is ever started
+//! that way.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,6 +34,16 @@ pub struct SystemStatus {
     pub running_queries: usize,
 }
 
+#[derive(Clone, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Hardware {
+    pub os: String,
+    pub cpu: String,
+    pub cpu_count: usize,
+    pub memory_mb: u64,
+    pub gpus: Vec<String>,
+}
+
 pub struct SystemProbe {
     sys: sysinfo::System,
     gpus: Vec<GpuStatus>,
@@ -50,6 +60,26 @@ impl SystemProbe {
             gpus: Vec::new(),
             gpu_checked: None,
             gpu_missing: false,
+        }
+    }
+
+    /// The computer itself, for a run's record.
+    pub fn hardware(&mut self) -> Hardware {
+        self.sys.refresh_cpu_usage();
+        self.sys.refresh_memory();
+        self.refresh_gpus();
+        Hardware {
+            os: sysinfo::System::long_os_version()
+                .unwrap_or_else(|| std::env::consts::OS.to_string()),
+            cpu: self
+                .sys
+                .cpus()
+                .first()
+                .map(|c| c.brand().trim().to_string())
+                .unwrap_or_default(),
+            cpu_count: self.sys.cpus().len(),
+            memory_mb: self.sys.total_memory() / 1_048_576,
+            gpus: self.gpus.iter().map(|g| g.name.clone()).collect(),
         }
     }
 

@@ -8,7 +8,11 @@ import type {
   DatasetInfo,
   DirListing,
   EventPage,
+  Exported,
   FileIndex,
+  FolderDataset,
+  FolderMedia,
+  FolderSample,
   FormField,
   FormSchema,
   FormState,
@@ -24,14 +28,20 @@ import type {
   PageRequest,
   ParseReport,
   PathSeg,
+  Pipeline,
+  PipelinePreview,
   PlannedJob,
+  Profile,
   ProjectSummary,
   QueryResult,
   RecentProject,
+  RestoredConfig,
   RunDetail,
+  RunMetadata,
   RunNotes,
   ScalarValue,
   SchemaLookup,
+  SqliteTable,
   SystemStatus,
   TextFile,
 } from "@epoch/types/backend";
@@ -72,6 +82,17 @@ export const api = {
   datasetPage: (path: string, request: PageRequest, queryId?: string) =>
     call<Page>("dataset_page", { path, request, queryId }),
   datasetStats: (path: string, queryId?: string) => call<QueryResult>("dataset_stats", { path, queryId }),
+  /** Tables of a SQLite file; each opens as the dataset `file.db::table`. */
+  datasetTables: (path: string) => call<SqliteTable[]>("dataset_tables", { path }),
+  datasetProfile: (path: string, queryId?: string) => call<Profile>("dataset_profile", { path, queryId }),
+  folderInspect: (path: string) => call<FolderDataset>("folder_inspect", { path }),
+  folderSamples: (path: string, className: string, media: FolderMedia, offset: number, limit: number) =>
+    call<FolderSample[]>("folder_samples", { path, class: className, media, offset, limit }),
+  pipelinePreview: (pipeline: Pipeline, limit: number, queryId?: string) =>
+    call<PipelinePreview>("pipeline_preview", { pipeline, limit, queryId }),
+  /** Writes a new file; refuses to replace one. */
+  pipelineExport: (pipeline: Pipeline, target: string, queryId?: string) =>
+    call<Exported>("pipeline_export", { pipeline, target, queryId }),
   sqlRun: (sql: string, queryId?: string) => call<QueryResult>("sql_run", { sql, queryId }),
   sqlRegisterView: (path: string, name: string) => call<string>("sql_register_view", { path, name }),
   queryCancel: (queryId: string) => call<void>("query_cancel", { queryId }),
@@ -81,6 +102,12 @@ export const api = {
   experimentDetail: (runDir: string) => call<RunDetail>("experiment_detail", { runDir }),
   experimentArtifact: (runDir: string, path: string) =>
     call<unknown>("experiment_artifact", { runDir, path }),
+  /** Every run's `config.json`, by run folder. */
+  experimentsConfigs: () => call<Record<string, unknown>>("experiments_configs"),
+  /** Null for a run Epoch didn't start. */
+  experimentMetadata: (runDir: string) => call<RunMetadata | null>("experiment_metadata", { runDir }),
+  /** Reads only; saving the result is a separate, explicit write. */
+  experimentRestoreConfig: (runDir: string) => call<RestoredConfig>("experiment_restore_config", { runDir }),
   /** Writes the run's notes.json. Only from an explicit user action. */
   experimentNotesSave: (runDir: string, expected: RunNotes, notes: RunNotes) =>
     call<RunNotes>("experiment_notes_save", { runDir, expected, notes }),

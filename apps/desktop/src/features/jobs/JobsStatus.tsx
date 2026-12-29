@@ -82,7 +82,7 @@ function JobRow({ job, now }: { job: JobInfo; now: number }) {
         </button>
       )}
       <span className="flex-1" />
-      <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground tabular-nums" title={label}>
+      <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums" title={label}>
         {jobProgressLabel(job, now)}
       </span>
       {job.controllable && (job.status.state === "running" || job.status.state === "paused") && (
@@ -114,14 +114,14 @@ export function JobsStatus() {
           className="inline-flex h-5 max-w-72 items-center gap-1.5 rounded-md px-1.5 hover:bg-muted hover:text-foreground"
         >
           <StatusDot tone={tone} live={running.length > 0} />
-          <span className="truncate font-mono tabular-nums">{summary}</span>
+          <span className="truncate tabular-nums">{summary}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" side="top" className="w-[380px] p-1.5">
         <div className="flex items-center gap-1.5 px-1.5 pt-0.5 pb-1.5 text-xs font-medium">
           <Icon name="play" size="xs" className="text-muted-foreground" />
           Jobs
-          <span className="font-mono text-[11px] font-normal text-muted-foreground tabular-nums">
+          <span className="text-[11px] font-normal text-muted-foreground tabular-nums">
             {running.length} running · {jobs.length} total
           </span>
         </div>

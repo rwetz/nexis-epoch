@@ -4,6 +4,7 @@ import { CommandPalette, GlassBackdrop, MOD_PROP, useCommandPaletteShortcut, Win
 import { ConfirmHost } from "@epoch/components/confirm";
 import { bootstrapJobs } from "@epoch/features/jobs/store";
 import { RunDialogHost } from "@epoch/features/jobs/RunDialog";
+import { RestoreDialogHost } from "@epoch/features/experiments/RestoreDialog";
 import { chooseAndOpenProject, bootstrap } from "@epoch/features/projects/actions";
 import { WorkspaceHost } from "@epoch/features/workspace/WorkspaceHost";
 import { useCommands, useFileCommands } from "./commands";
@@ -98,6 +99,7 @@ export function AppShell() {
       />
       <ConfirmHost />
       <RunDialogHost />
+      <RestoreDialogHost />
     </div>
   );
 }

@@ -4,6 +4,7 @@
 //! DuckDB, so the same crate can sit under a native (GPUI) frontend later.
 
 pub mod error;
+pub mod folders;
 pub mod fs;
 pub mod model_file;
 pub mod nexis_ml;

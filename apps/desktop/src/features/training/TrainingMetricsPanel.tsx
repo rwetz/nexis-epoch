@@ -80,7 +80,7 @@ function TrainingMetrics() {
       {toolbar}
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/60 px-2 py-1.5">
         {ready.map((r) => (
-          <span key={r.runDir} className="flex items-center gap-1.5 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10.5px]" title={r.runDir}>
+          <span key={r.runDir} className="flex items-center gap-1.5 rounded-md bg-muted/60 px-1.5 py-0.5 text-[11px]" title={r.runDir}>
             <SeriesSwatch slot={r.slot} />
             {labelOf(r.runDir)}
             {r.live && <StatusDot tone="brand" live />}
@@ -103,7 +103,7 @@ function TrainingMetrics() {
                 })
               }
               className={cn(
-                "rounded-md border px-1.5 py-0.5 font-mono text-[10.5px]",
+                "rounded-md border px-1.5 py-0.5 text-[11px]",
                 on ? "border-border bg-card text-foreground" : "border-dashed border-border/60 text-muted-foreground",
               )}
             >
@@ -123,7 +123,7 @@ function TrainingMetrics() {
         // stretch, it takes its width from its height, so in a column
         // narrower than min-h × 16/10 the card grew wider than its track and
         // the chart drew over its neighbours.
-        <div className="nexis-content-enter nexis-scrollbar grid min-h-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] content-start gap-2 overflow-y-auto p-2">
+        <div className="nexis-content-enter nexis-scrollbar grid min-h-0 flex-1 auto-rows-[16rem] grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] content-start gap-2 overflow-y-auto p-2">
           {metrics
             .filter((m) => !hidden.has(m))
             .map((metric) => {
@@ -135,11 +135,11 @@ function TrainingMetrics() {
               return (
                 <section
                   key={metric}
-                  className="flex aspect-[16/10] max-h-[480px] min-h-[200px] w-full min-w-0 flex-col overflow-hidden rounded-lg border border-border/60 bg-card p-2"
+                  className="flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-border/60 bg-card p-2"
                   aria-label={metric}
                 >
                   <header className="flex items-center gap-1.5 px-1 pb-1">
-                    <span className="font-mono text-[11.5px] font-medium">{metric}</span>
+                    <span className="text-xs font-medium">{metric}</span>
                     {decimated && (
                       <Badge variant="outline" className="h-4 px-1 text-[9px]" title="Long series are reduced to per-bucket min/max, so spikes survive.">
                         decimated

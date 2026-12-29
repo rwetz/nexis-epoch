@@ -41,17 +41,19 @@ describe("panel registry", () => {
 });
 
 describe("workspace presets", () => {
+  const known: PanelTypeId[] = [
+    "project-explorer",
+    "dataset-explorer",
+    "sql-editor",
+    "toml-editor",
+    "experiment-explorer",
+    "run-comparison",
+    "training-metrics",
+    "execution-logs",
+    "model-inspector",
+  ];
+
   it("have unique ids and only reference known panel types", () => {
-    const known: PanelTypeId[] = [
-      "project-explorer",
-      "dataset-explorer",
-      "sql-editor",
-      "toml-editor",
-      "experiment-explorer",
-      "training-metrics",
-      "execution-logs",
-      "model-inspector",
-    ];
     expect(new Set(WORKSPACES.map((w) => w.id)).size).toBe(WORKSPACES.length);
     for (const w of WORKSPACES) {
       const views = layoutViews(w.layout);
@@ -62,6 +64,6 @@ describe("workspace presets", () => {
 
   it("include every panel type in the Studio workspace", () => {
     const studio = WORKSPACES.find((w) => w.id === "studio")!;
-    expect(new Set(layoutViews(studio.layout).map((v) => v.type)).size).toBe(8);
+    expect(new Set(layoutViews(studio.layout).map((v) => v.type)).size).toBe(known.length);
   });
 });

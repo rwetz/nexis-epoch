@@ -28,10 +28,10 @@ function WorkspaceSelector() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="xs" className="gap-1.5 text-[12.5px]" aria-label="Choose workspace">
-          <Icon name={current.icon} size="xs" className={inWorkspace ? "text-brand" : undefined} />
+        <Button variant="ghost" size="xs" className="h-7 gap-1.5 rounded-full bg-muted/70 px-3 text-xs hover:bg-muted" aria-label="Choose workspace">
+          <Icon name={current.icon} size="xs" />
           {current.name}
-          <Icon name="chevron-down" size={10} className="text-muted-foreground" />
+          <Icon name="chevron-down" size="xs" className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72">
@@ -56,7 +56,8 @@ function WorkspaceSelector() {
 
 export function TopBar({ onSearch }: { onSearch(): void }) {
   const project = useApp((s) => s.project);
-  const goTo = useApp((s) => s.goTo);
+  const collapsed = useApp((s) => s.sidebarCollapsed);
+  const toggleSidebar = useApp((s) => s.toggleSidebar);
   return (
     <TitleBar
       brand={<AppLogo className="size-[18px] text-brand" />}
@@ -82,16 +83,16 @@ export function TopBar({ onSearch }: { onSearch(): void }) {
         </div>
       }
       actions={
-        <>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-xs" aria-label="Settings" onClick={() => goTo({ kind: "page", page: "settings" })}>
-                <Icon name="settings" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Settings {fmtShortcut(MOD_KEY, ",")}</TooltipContent>
-          </Tooltip>
-        </>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleSidebar}>
+              <Icon name="sidebar-left" active={!collapsed} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {collapsed ? "Expand sidebar" : "Collapse sidebar"} {fmtShortcut(MOD_KEY, "B")}
+          </TooltipContent>
+        </Tooltip>
       }
     />
   );

@@ -24,6 +24,9 @@ pub async fn settings_save(
     blocking(move || {
         let saved = settings::save(&state.paths.config_dir, &settings)?;
         *state.settings.write().unwrap_or_else(|e| e.into_inner()) = saved.clone();
+        state
+            .jobs
+            .set_max_concurrent(saved.jobs.max_parallel as usize);
         // New limits apply to the next query.
         if let Ok(project) = state.project() {
             project.reset_data();

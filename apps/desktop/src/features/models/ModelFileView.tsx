@@ -5,12 +5,14 @@
  * `model_file`).
  */
 import * as React from "react";
-import { Badge, PropertyList, SectionLabel, Stat } from "@nexis/design";
+import { Badge, PropertyList, SectionLabel } from "@nexis/design";
+import { Fact } from "@epoch/components/Fact";
 import { ErrorState, LoadingState, useAsync } from "@epoch/components/states";
 import { api } from "@epoch/lib/api";
 import { formatBytes, formatCount } from "@epoch/lib/format";
 import type { ModelFileInfo, TensorInfo } from "@epoch/types/backend";
 import { OnnxGraphView } from "./ArchitectureView";
+import { groupTensors } from "./layers";
 
 /** 1.2M, 840K, 7.3B: the way parameter counts are spoken about. */
 export function formatParams(n: number): string {
@@ -27,7 +29,7 @@ function Interface({ title, tensors }: { title: string; tensors: TensorInfo[] })
   return (
     <div className="flex flex-col gap-1">
       <SectionLabel>{title}</SectionLabel>
-      <PropertyList items={tensors.map((t) => ({ label: t.name, value: `${t.dtype} ${shapeText(t)}`, mono: true }))} />
+      <PropertyList items={tensors.map((t) => ({ label: t.name, value: `${t.dtype} ${shapeText(t)}` }))} />
     </div>
   );
 }
@@ -86,6 +88,31 @@ function TensorTable({ info }: { info: ModelFileInfo }) {
   );
 }
 
+/** The modules a Safetensors file's tensor names spell out, by size. */
+function Layers({ info }: { info: ModelFileInfo }) {
+  const groups = React.useMemo(() => groupTensors(info.tensors), [info.tensors]);
+  if (groups.length < 2) return null;
+  const max = Math.max(1, ...groups.map((g) => g.parameters));
+  const shown = groups.slice(0, 200);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <SectionLabel>Layers</SectionLabel>
+      <ol className="flex flex-col gap-px overflow-hidden rounded-lg border border-border/60 bg-card/40 p-1.5 text-[11px]">
+        {shown.map((g) => (
+          <li key={g.name} className="relative flex items-center gap-2 overflow-hidden rounded px-2 py-1" title={g.tensors.map((t) => `${t.name} [${t.shape.join(", ")}]`).join("\n")}>
+            <span aria-hidden className="absolute inset-y-0 left-0 rounded bg-(--series-1)/20" style={{ width: `${(g.parameters / max) * 100}%` }} />
+            <span className="relative truncate font-medium">{g.name}</span>
+            {g.repeat > 1 && <span className="relative shrink-0 text-muted-foreground">×{g.repeat}</span>}
+            <span className="relative hidden truncate text-muted-foreground sm:inline">{g.tensors.map((t) => t.name).join(", ")}</span>
+            <span className="relative ml-auto shrink-0 tabular-nums">{formatParams(g.parameters)}</span>
+          </li>
+        ))}
+      </ol>
+      {shown.length < groups.length && <p className="px-1 text-[11px] text-muted-foreground">The first {shown.length} of {formatCount(groups.length)} modules.</p>}
+    </div>
+  );
+}
+
 export function ModelFileView({ path }: { path: string }) {
   const { state, reload } = useAsync(() => api.modelInspect(path), [path]);
   if (state.status === "error") return <ErrorState error={state.error} onRetry={reload} title="Couldn't read this model file" />;
@@ -96,10 +123,10 @@ export function ModelFileView({ path }: { path: string }) {
   return (
     <div className="nexis-content-enter nexis-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2">
-        <Stat label="Parameters" value={formatParams(info.parameters)} caption={formatCount(info.parameters)} />
-        <Stat label={info.format === "onnx" ? "Initializers" : "Tensors"} value={formatCount(info.tensorCount)} />
-        <Stat label="File" value={formatBytes(info.size)} caption={info.format === "onnx" ? "ONNX" : "Safetensors"} />
-        {onnx && <Stat label="Operators" value={formatCount(onnx.nodeCount)} caption={`${onnx.ops.length} kinds`} />}
+        <Fact label="Parameters" value={formatParams(info.parameters)} caption={formatCount(info.parameters)} />
+        <Fact label={info.format === "onnx" ? "Initializers" : "Tensors"} value={formatCount(info.tensorCount)} />
+        <Fact label="File" value={formatBytes(info.size)} caption={info.format === "onnx" ? "ONNX" : "Safetensors"} />
+        {onnx && <Fact label="Operators" value={formatCount(onnx.nodeCount)} caption={`${onnx.ops.length} kinds`} />}
       </div>
       {info.dtypes.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -110,17 +137,17 @@ export function ModelFileView({ path }: { path: string }) {
           ))}
         </div>
       )}
-      {onnx && <OnnxGraphView info={info} />}
+      {onnx ? <OnnxGraphView info={info} /> : <Layers info={info} />}
       {onnx && (
         <>
           <div className="flex flex-col gap-1">
             <SectionLabel>Graph</SectionLabel>
             <PropertyList
               items={[
-                { label: "Name", value: onnx.graphName || "–", mono: true },
-                { label: "Producer", value: onnx.producer || "not recorded", mono: true },
-                { label: "IR version", value: onnx.irVersion ?? "–", mono: true },
-                { label: "Opsets", value: onnx.opsets.map(([d, v]) => `${d} ${v}`).join(", ") || "–", mono: true },
+                { label: "Name", value: onnx.graphName || "–" },
+                { label: "Producer", value: onnx.producer || "not recorded" },
+                { label: "IR version", value: onnx.irVersion ?? "–" },
+                { label: "Opsets", value: onnx.opsets.map(([d, v]) => `${d} ${v}`).join(", ") || "–" },
               ]}
             />
           </div>
@@ -143,7 +170,7 @@ export function ModelFileView({ path }: { path: string }) {
       {metadata.length > 0 && (
         <div className="flex flex-col gap-1">
           <SectionLabel>Metadata</SectionLabel>
-          <PropertyList items={metadata.map(([k, v]) => ({ label: k, value: v, mono: true }))} />
+          <PropertyList items={metadata.map(([k, v]) => ({ label: k, value: v }))} />
         </div>
       )}
       <TensorTable info={info} />

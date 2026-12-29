@@ -67,7 +67,7 @@ export function ProjectsPage() {
                 <Icon name="folder" className="text-muted-foreground" />
                 <div className="flex min-w-0 flex-col">
                   <span className="text-sm">{r.name}</span>
-                  <span className="truncate font-mono text-[11px] text-muted-foreground">{r.path}</span>
+                  <span className="truncate text-[11px] text-muted-foreground">{r.path}</span>
                 </div>
                 <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{r.exists ? formatRelativeTime(r.lastOpenedMs) : "folder missing"}</span>
                 <Button size="xs" variant="outline" disabled={!r.exists || busy || r.path === project?.root} onClick={() => void openProject(r.path)}>

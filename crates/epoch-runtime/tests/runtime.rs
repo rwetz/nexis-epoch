@@ -367,3 +367,18 @@ fn dropping_the_runtime_kills_its_jobs() {
         std::fs::read_to_string(&heartbeat).unwrap_or_default()
     );
 }
+
+#[test]
+fn raising_the_limit_starts_waiting_jobs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let rt = LocalRuntime::default();
+    rt.set_max_concurrent(1);
+    let first = rt.start(spec("heartbeat", tmp.path(), vec![]));
+    let second = rt.start(spec("heartbeat", tmp.path(), vec![]));
+    assert_eq!(rt.info(second).unwrap().status, JobStatus::Queued);
+    rt.set_max_concurrent(2);
+    assert_ne!(rt.info(second).unwrap().status, JobStatus::Queued);
+    for id in [first, second] {
+        rt.stop(id, StopMode::Kill).unwrap();
+    }
+}

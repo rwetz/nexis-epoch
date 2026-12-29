@@ -2,7 +2,11 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use epoch_data::{DatasetInfo, Page, PageRequest, QueryResult};
+use epoch_core::folders::{self, FolderDataset, FolderSample, Media};
+use epoch_data::{
+    DatasetInfo, Exported, Page, PageRequest, Pipeline, PipelinePreview, Profile, QueryResult,
+    SqliteTable,
+};
 
 use crate::error::{blocking, CmdResult};
 use crate::state::AppState;
@@ -103,4 +107,101 @@ pub fn query_cancel(query_id: String, state: State<'_, Arc<AppState>>) {
     {
         handle.cancel();
     }
+}
+
+/// The tables of a SQLite file; each is a dataset, `file.db::table`.
+#[tauri::command]
+pub async fn dataset_tables(
+    path: String,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<Vec<SqliteTable>> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let engine = state.project()?.data(&state.settings())?;
+        Ok(engine.sqlite_tables(&path)?)
+    })
+    .await
+}
+
+/// Distributions and correlations.
+#[tauri::command]
+pub async fn dataset_profile(
+    path: String,
+    query_id: Option<String>,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<Profile> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let engine = state.project()?.data(&state.settings())?;
+        let tracker = state.track_query(query_id);
+        Ok(engine.profile(&path, tracker.on_start())?)
+    })
+    .await
+}
+
+/// A folder of images or text files as a dataset.
+#[tauri::command]
+pub async fn folder_inspect(
+    path: String,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<FolderDataset> {
+    let state = state.inner().clone();
+    blocking(move || Ok(folders::inspect(&state.project()?.root, &path)?)).await
+}
+
+#[tauri::command]
+pub async fn folder_samples(
+    path: String,
+    class: String,
+    media: Media,
+    offset: usize,
+    limit: usize,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<Vec<FolderSample>> {
+    let state = state.inner().clone();
+    blocking(move || {
+        Ok(folders::samples(
+            &state.project()?.root,
+            &path,
+            &class,
+            media,
+            offset,
+            limit,
+        )?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn pipeline_preview(
+    pipeline: Pipeline,
+    limit: usize,
+    query_id: Option<String>,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<PipelinePreview> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let engine = state.project()?.data(&state.settings())?;
+        let tracker = state.track_query(query_id);
+        Ok(engine.pipeline_preview(&pipeline, limit, tracker.on_start())?)
+    })
+    .await
+}
+
+/// Write a pipeline's result to a new file in the project. Only from an
+/// explicit action in the UI; refuses to replace a file.
+#[tauri::command]
+pub async fn pipeline_export(
+    pipeline: Pipeline,
+    target: String,
+    query_id: Option<String>,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<Exported> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let engine = state.project()?.data(&state.settings())?;
+        let tracker = state.track_query(query_id);
+        Ok(engine.pipeline_export(&pipeline, &target, tracker.on_start())?)
+    })
+    .await
 }

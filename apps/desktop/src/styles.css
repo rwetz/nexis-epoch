@@ -58,3 +58,31 @@
     display: none;
   }
 }
+
+/* ── The sidebar's landscape ──────────────────────────────────────────── */
+/* SidebarNav draws a rule and padding around a footer; the art runs to the
+ * window's edge instead. */
+.epoch-sidebar > :last-child:has(.epoch-landscape) {
+  padding: 0;
+  border-top: 0;
+}
+.epoch-descent {
+  stroke-dasharray: 1;
+  animation: epoch-descend 1.6s var(--ease-out, ease-out) 0.25s both;
+}
+@keyframes epoch-descend {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .epoch-descent {
+    animation: none;
+  }
+}
+/* A short window needs the room for navigation. */
+@media (max-height: 620px) {
+  .epoch-landscape {
+    display: none;
+  }
+}

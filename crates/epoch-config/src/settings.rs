@@ -22,6 +22,9 @@ pub struct AppSettings {
     pub data: DataSettings,
     pub explorer: ExplorerSettings,
     pub experiments: ExperimentSettings,
+    /// Missing in what an older window sends.
+    #[serde(default)]
+    pub jobs: JobSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,6 +62,19 @@ pub struct ExperimentSettings {
     pub index_on_open: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobSettings {
+    /// Training jobs and scripts that run at once; more wait in a queue.
+    pub max_parallel: u32,
+}
+
+impl Default for JobSettings {
+    fn default() -> Self {
+        Self { max_parallel: 2 }
+    }
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -76,6 +92,7 @@ impl Default for AppSettings {
             experiments: ExperimentSettings {
                 index_on_open: true,
             },
+            jobs: JobSettings::default(),
         }
     }
 }
@@ -87,6 +104,7 @@ pub mod limits {
     pub const QUERY_TIMEOUT_SECS: (u32, u32) = (1, 3_600);
     pub const MEMORY_LIMIT_MB: (u32, u32) = (256, 262_144);
     pub const THREADS: (u32, u32) = (0, 256);
+    pub const MAX_PARALLEL_JOBS: (u32, u32) = (1, 16);
 }
 
 impl AppSettings {
@@ -120,6 +138,11 @@ impl AppSettings {
             limits::MEMORY_LIMIT_MB,
         );
         clamp("data.threads", &mut d.threads, limits::THREADS);
+        clamp(
+            "jobs.max_parallel",
+            &mut self.jobs.max_parallel,
+            limits::MAX_PARALLEL_JOBS,
+        );
         self.python.interpreter = self.python.interpreter.trim().to_string();
         warnings
     }
@@ -229,6 +252,9 @@ pub fn load(dir: &Path) -> LoadedSettings {
         experiments: ExperimentSettings {
             index_on_open: r.bool("experiments", "index_on_open", d.experiments.index_on_open),
         },
+        jobs: JobSettings {
+            max_parallel: r.u32("jobs", "max_parallel", d.jobs.max_parallel),
+        },
     };
     let mut warnings = r.warnings;
     warnings.extend(settings.validate());
@@ -305,6 +331,13 @@ pub fn save(dir: &Path, settings: &AppSettings) -> Result<AppSettings> {
         toml_edit::Value::from(s.experiments.index_on_open),
     );
 
+    set(
+        &mut doc,
+        "jobs",
+        "max_parallel",
+        toml_edit::Value::from(i64::from(s.jobs.max_parallel)),
+    );
+
     atomic_write(&path, doc.to_string().as_bytes())?;
     settings.validate();
     Ok(settings)
@@ -328,6 +361,7 @@ mod tests {
         let mut s = AppSettings::default();
         s.data.page_size = 500;
         s.explorer.show_hidden = true;
+        s.jobs.max_parallel = 4;
         s.python.interpreter = "C:/py/python.exe".into();
         save(dir.path(), &s).unwrap();
         assert_eq!(load(dir.path()).settings, s);

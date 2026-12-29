@@ -85,19 +85,6 @@ export function ErrorState({
   );
 }
 
-/** A clearly labelled not-yet-built capability. Kept small on purpose. */
-export function PlannedNote({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("flex items-start gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-[11.5px] text-muted-foreground", className)}>
-      <Icon name="clock" size="xs" className="mt-0.5 shrink-0" />
-      <span>
-        <span className="font-medium text-foreground/80">Planned · </span>
-        {children}
-      </span>
-    </div>
-  );
-}
-
 type State<T> = { status: "idle" | "loading" } | { status: "ready"; data: T } | { status: "error"; error: unknown };
 
 /**

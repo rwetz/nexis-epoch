@@ -108,7 +108,7 @@ export function JobOutput({ job, onLeave }: { job: JobInfo; onLeave?: () => void
           }}
         />
       )}
-      <div className="flex shrink-0 items-center gap-1.5 border-t border-border/60 px-2 py-1 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+      <div className="flex shrink-0 items-center gap-1.5 border-t border-border/60 px-2 py-1 text-[11px] text-muted-foreground tabular-nums">
         <span className="truncate" title={job.plan.program}>
           {job.outputLines} lines
           {live.dropped > 0 && ` · ${live.dropped} oldest not kept`}

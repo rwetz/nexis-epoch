@@ -46,6 +46,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             for w in warnings {
                 eprintln!("epoch settings: {w}");
             }
+            let max_parallel = settings.jobs.max_parallel as usize;
             let state = Arc::new(AppState {
                 paths,
                 store: Mutex::new(store),
@@ -54,7 +55,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 queries: Mutex::new(HashMap::new()),
                 system: Mutex::new(commands::system::SystemProbe::new()),
                 jobs: epoch_runtime::LocalRuntime::default(),
+                launched: Mutex::new(HashMap::new()),
             });
+            state.jobs.set_max_concurrent(max_parallel);
             // Weak: the runtime lives in the state it reports to.
             let weak = Arc::downgrade(&state);
             state.jobs.set_observer(Arc::new(move |info, notice| {
@@ -99,6 +102,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::data::dataset_describe,
             commands::data::dataset_page,
             commands::data::dataset_stats,
+            commands::data::dataset_tables,
+            commands::data::dataset_profile,
+            commands::data::folder_inspect,
+            commands::data::folder_samples,
+            commands::data::pipeline_preview,
+            commands::data::pipeline_export,
             commands::data::sql_run,
             commands::data::sql_register_view,
             commands::data::query_cancel,
@@ -106,6 +115,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::experiments::experiments_list,
             commands::experiments::experiment_detail,
             commands::experiments::experiment_artifact,
+            commands::experiments::experiments_configs,
+            commands::experiments::experiment_metadata,
+            commands::experiments::experiment_restore_config,
             commands::experiments::experiment_notes_save,
             commands::models::model_inspect,
             commands::system::system_status,

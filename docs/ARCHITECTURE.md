@@ -74,7 +74,7 @@ Epoch runs as its own app and as a window inside Nexis, from the same code:
 | `epoch-core` | `ProjectRoot` (path confinement), bounded listing/walking, binary-safe reads, atomic writes with conflict detection, project detection, the Nexis ML protocol, run-store reader and `notes.json` writer, the network a run config describes, Safetensors/ONNX header and graph reading | No async: callers decide where to block. FNV-1a content hashes detect external edits. |
 | `epoch-config` | TOML parse → diagnostics (line, UTF-16 column) and a tree; format-preserving value edits (replace, add, remove); schema-driven forms (`form`: the Nexis ML catalogue, project JSON Schemas, reading values out of the text and turning typed input into edits); `settings.toml` | `toml_edit`: untouched documents round-trip byte-for-byte; an edited value keeps its surrounding comments and whitespace but is re-spelled (`1_000` → `1000`). Epoch claims no more than that. |
 | `epoch-store` | SQLite: recent projects, the experiment index, key/value | Forward-only migrations via `PRAGMA user_version`; refuses a newer schema. Incremental re-index by file mtime; runs whose files vanished are removed. |
-| `epoch-data` | DuckDB over CSV/TSV/Parquet/JSON/JSONL: describe, paged preview with sort and filters, `SUMMARIZE`, ad-hoc SQL | The only crate that links DuckDB, so the rest builds without it. See "Data layer". |
+| `epoch-data` | DuckDB over CSV/TSV/Parquet/JSON/JSONL and SQLite tables (`file.db::table`): describe, column profiles and correlation, pipelines, paged preview with sort and filters, `SUMMARIZE`, ad-hoc SQL | The only crate that links DuckDB, so the rest builds without it. See "Data layer". |
 | `epoch-runtime` | Launch plans (`prepare`), Axon and Python detection (`engine`), the local process runtime (`LocalRuntime`) | Threads, not async. A `LaunchConsent` (made only from a user action) is required to describe a job. The only crate allowed `unsafe` (deny, not forbid), and only in `src/sys/`, for job objects and process groups. |
 
 ## Data layer
@@ -187,7 +187,7 @@ Run button / palette -> job_plan(request) -> dialog shows the CommandPlan
   types, and its stdin takes `{"cmd":"pause|resume|cancel"}`. Every event is
   numbered and kept (the newest 20,000 per job); the UI polls
   `job_events(id, after)` with a cursor, so a reloaded window, or Nexis's
-  Epoch window opened later, catches up. Two jobs run at once; more wait as
+  Epoch window opened later, catches up. `jobs.maxParallel` jobs run at once (two by default); more wait as
   `queued`.
 - **Stopping.** Graceful: `cancel` on stdin for protocol engines (they save
   and finalise the run), SIGTERM to the process group on Unix; killed if

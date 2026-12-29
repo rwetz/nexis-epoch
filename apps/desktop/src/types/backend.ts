@@ -207,6 +207,65 @@ export type QueryResult = {
   elapsedMs: number;
 };
 
+// epoch-data::sqlite
+
+export type SqliteTable = { name: string; kind: "table" | "view"; rows: number };
+
+// epoch-data::profile
+
+export type Bin = { lo: number; hi: number; count: number };
+export type ColumnShape =
+  | { kind: "numeric"; bins: Bin[]; mean: number; std: number | null; median: number }
+  /** Bins are in seconds since 1970. */
+  | { kind: "time"; bins: Bin[] }
+  | { kind: "category"; top: { value: string; count: number }[] }
+  | { kind: "none" };
+export type ColumnProfile = { name: string; dataType: string; nulls: number; distinct: number; shape: ColumnShape };
+export type Correlation = { columns: string[]; values: (number | null)[][] };
+export type Profile = {
+  rowCount: number;
+  /** Fewer than `rowCount` when a sample was profiled. */
+  profiledRows: number;
+  columns: ColumnProfile[];
+  columnsTruncated: boolean;
+  correlation: Correlation | null;
+};
+
+// epoch-core::folders
+
+export type FolderMedia = "image" | "text";
+export type FolderDataset = {
+  path: string;
+  media: FolderMedia;
+  /** `name` is "" for files directly in the folder. */
+  classes: { name: string; count: number; bytes: number }[];
+  total: number;
+  bytes: number;
+  truncated: boolean;
+};
+export type FolderSample = { path: string; name: string; size: number; image: string | null; text: string | null };
+
+// epoch-data::pipeline
+
+export type PipelineStep =
+  | { kind: "filter"; expression: string }
+  | { kind: "select"; columns: string[] }
+  | { kind: "drop"; columns: string[] }
+  | { kind: "rename"; from: string; to: string }
+  | { kind: "derive"; name: string; expression: string }
+  | { kind: "fill"; column: string; with: "value" | "mean" | "median" | "mode"; value: string }
+  | { kind: "drop_missing"; columns: string[] }
+  | { kind: "distinct" }
+  | { kind: "sort"; column: string; desc: boolean }
+  | { kind: "limit"; rows: number }
+  | { kind: "sample"; percent: number; seed: number }
+  | { kind: "scale"; columns: string[]; method: "standard" | "min_max" }
+  | { kind: "split"; name: string; val_percent: number; test_percent: number; seed: number };
+export type Pipeline = { source: string; steps: PipelineStep[] };
+export type PipelineStage = { rows: number; columns: Column[] };
+export type PipelinePreview = { stages: PipelineStage[]; columns: Column[]; rows: CellValue[][] };
+export type Exported = { path: string; rows: number; size: number };
+
 // ── Experiments ─────────────────────────────────────────────────────────
 
 export type MetricStats = {
@@ -297,6 +356,28 @@ export type RunDetail = {
   logsTruncated: boolean;
 };
 
+/** What a run started from Epoch ran with (plugin commands/jobs.rs). */
+export type RunMetadata = {
+  startedAtMs: number;
+  command: string;
+  environment: {
+    program: string;
+    pythonVersion: string | null;
+    packages: { name: string; version: string }[];
+    git: { commit: string; branch: string | null; changedFiles: number | null } | null;
+  };
+  hardware: { os: string; cpu: string; cpuCount: number; memoryMb: number; gpus: string[] };
+};
+
+/** A run's settings applied to its `train.toml`, not yet saved. */
+export type RestoredConfig = {
+  path: string;
+  hash: string;
+  text: string;
+  changes: { key: string; from: string | null; to: string }[];
+  kept: string[];
+};
+
 // ── Settings / app ──────────────────────────────────────────────────────
 
 export type AppSettings = {
@@ -310,6 +391,7 @@ export type AppSettings = {
   };
   explorer: { showHidden: boolean };
   experiments: { indexOnOpen: boolean };
+  jobs: { maxParallel: number };
 };
 
 export type LoadedSettings = { settings: AppSettings; warnings: string[]; path: string };

@@ -1,9 +1,11 @@
 import * as React from "react";
-import { PropertyList, SectionLabel, Slider, StatusDot } from "@nexis/design";
+import { Button, Icon, PropertyList, SectionLabel, Slider, StatusDot } from "@nexis/design";
 import { MatrixChart } from "@epoch/components/charts/MatrixChart";
 import { PanelToolbar, ToolbarTitle } from "@epoch/components/PanelToolbar";
 import { EmptyState, ErrorState, LoadingState } from "@epoch/components/states";
 import { statusLabel, statusTone } from "@epoch/features/experiments/ExperimentExplorerPanel";
+import { requestRestore } from "@epoch/features/experiments/RestoreDialog";
+import { RunEnvironment } from "@epoch/features/experiments/RunEnvironment";
 import { RunNotesEditor } from "@epoch/features/experiments/RunNotesEditor";
 import { useExperiments } from "@epoch/features/experiments/store";
 import { useRunViews } from "@epoch/features/experiments/useRunDetails";
@@ -14,6 +16,7 @@ import { api } from "@epoch/lib/api";
 import { basename } from "@epoch/lib/fileIcons";
 import { ConfigArchitectureView } from "./ArchitectureView";
 import { ModelFileView } from "./ModelFileView";
+import { WeightsView } from "./WeightsView";
 import { formatBytes, formatTimestamp } from "@epoch/lib/format";
 import type { ArtifactInfo, RunDetail } from "@epoch/types/backend";
 
@@ -36,11 +39,11 @@ function ConfigSections({ config }: { config: Json }) {
   const tables = entries.filter(([, v]) => typeof v === "object" && v !== null && !Array.isArray(v)) as [string, { [k: string]: Json }][];
   return (
     <div className="flex flex-col gap-3">
-      {flat.length > 0 && <PropertyList items={flat.map(([k, v]) => ({ label: k, value: scalar(v), mono: true }))} />}
+      {flat.length > 0 && <PropertyList items={flat.map(([k, v]) => ({ label: k, value: scalar(v) }))} />}
       {tables.map(([name, table]) => (
         <div key={name} className="flex flex-col gap-1">
           <SectionLabel>{name}</SectionLabel>
-          <PropertyList items={Object.entries(table).map(([k, v]) => ({ label: k, value: scalar(v), mono: true }))} />
+          <PropertyList items={Object.entries(table).map(([k, v]) => ({ label: k, value: scalar(v) }))} />
         </div>
       ))}
     </div>
@@ -86,11 +89,11 @@ function ConfusionMatrices({ detail }: { detail: RunDetail }) {
     <div className="flex flex-col gap-1.5">
       <SectionLabel>Confusion matrix</SectionLabel>
       <div className="flex items-center gap-3 px-1 text-[11px] text-muted-foreground">
-        <span className="shrink-0 font-mono tabular-nums">epoch {current?.epoch ?? "?"}</span>
+        <span className="shrink-0 tabular-nums">epoch {current?.epoch ?? "?"}</span>
         {matrices.length > 1 && (
           <Slider value={[index]} min={0} max={matrices.length - 1} step={1} onValueChange={([v]) => setIndex(v)} aria-label="Epoch" className="flex-1" />
         )}
-        {accuracy !== null && <span className="shrink-0 font-mono tabular-nums">acc {(accuracy * 100).toFixed(1)}%</span>}
+        {accuracy !== null && <span className="shrink-0 tabular-nums">acc {(accuracy * 100).toFixed(1)}%</span>}
       </div>
       <div className="h-64 rounded-lg border border-border/60 p-1">
         {state?.key !== current?.path ? (
@@ -173,28 +176,35 @@ function RunModel() {
           <PropertyList
             items={[
               { label: "Status", value: <span className="inline-flex items-center gap-1.5"><StatusDot tone={statusTone(r.status)} />{statusLabel(r.status)}</span> },
-              { label: "Engine", value: r.engine ?? "not recorded", mono: true },
-              { label: "Device", value: r.device ?? "–", mono: true },
-              { label: "Epochs", value: `${r.lastEpoch ?? "?"} / ${r.totalEpochs ?? "?"}`, mono: true },
+              { label: "Engine", value: r.engine ?? "not recorded" },
+              { label: "Device", value: r.device ?? "–" },
+              { label: "Epochs", value: `${r.lastEpoch ?? "?"} / ${r.totalEpochs ?? "?"}` },
               { label: "Started", value: formatTimestamp(r.startedAt) },
               { label: "Finished", value: formatTimestamp(r.finishedAt) },
-              { label: "Format", value: r.format, mono: true },
+              { label: "Format", value: r.format },
             ]}
           />
         </div>
         <RunNotesEditor key={r.dir} run={notesTarget} />
         {d.architecture && <ConfigArchitectureView arch={d.architecture} />}
+        <WeightsView detail={d} />
         <ConfusionMatrices detail={d} />
         <div className="flex flex-col gap-1">
           <SectionLabel>Configuration snapshot</SectionLabel>
           <ConfigSections config={(d.config ?? null) as Json} />
+          {d.config !== null && (
+            <Button size="xs" variant="outline" className="mt-1 self-start" onClick={() => requestRestore({ runDir: r.dir, runId: r.id })}>
+              <Icon name="repeat" /> Train again with these…
+            </Button>
+          )}
         </div>
+        <RunEnvironment runDir={r.dir} />
         <div className="flex flex-col gap-1">
           <SectionLabel>Checkpoints</SectionLabel>
           {d.checkpoints.length === 0 ? (
             <p className="px-1 text-xs text-muted-foreground">No checkpoint files.</p>
           ) : (
-            <PropertyList items={d.checkpoints.map((c) => ({ label: c.name, value: formatBytes(c.size), mono: true }))} />
+            <PropertyList items={d.checkpoints.map((c) => ({ label: c.name, value: formatBytes(c.size) }))} />
           )}
         </div>
       </div>
@@ -212,5 +222,5 @@ export const modelInspectorPanel = definePanel({
   tabTitle: (p) => (p.path ? basename(p.path) : p.runDir ? `Model · ${basename(p.runDir)}` : null),
   placement: "stage",
   maturity: "partial",
-  limitations: "Architecture from Nexis ML configs and ONNX graphs; Safetensors files list tensors only. The per-epoch weights artifact isn't drawn yet.",
+  limitations: "Reads Nexis ML runs, ONNX and Safetensors. PyTorch checkpoints can run code when opened, so they are not.",
 });

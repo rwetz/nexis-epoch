@@ -1,11 +1,12 @@
-import { Button, cn, Icon, type IconName, SceneEnter, SectionLabel, Stat } from "@nexis/design";
+import { Button, cn, Icon, type IconName, SceneEnter, SectionLabel } from "@nexis/design";
 import { AppLogo } from "@epoch/AppLogo";
+import { Fact } from "@epoch/components/Fact";
 import { openFile } from "@epoch/features/projects/ProjectExplorerPanel";
 import { chooseAndOpenProject, openProject } from "@epoch/features/projects/actions";
 import { useExperiments } from "@epoch/features/experiments/store";
 import { WORKSPACES } from "@epoch/features/workspace/presets";
 import { fileIcon } from "@epoch/lib/fileIcons";
-import { formatBytes, formatRelativeTime } from "@epoch/lib/format";
+import { formatBytes, formatCount, formatRelativeTime } from "@epoch/lib/format";
 import { useApp } from "../store";
 
 function Card({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -16,8 +17,8 @@ function ListRow({ icon, label, meta, onClick }: { icon: IconName; label: string
   return (
     <button type="button" onClick={onClick} className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/60">
       <Icon name={icon} size="xs" className="shrink-0 text-muted-foreground" />
-      <span className="truncate font-mono">{label}</span>
-      {meta && <span className="ml-auto shrink-0 font-mono text-[10.5px] text-muted-foreground">{meta}</span>}
+      <span className="truncate">{label}</span>
+      {meta && <span className="ml-auto shrink-0 text-[11px] text-muted-foreground tabular-nums">{meta}</span>}
     </button>
   );
 }
@@ -57,7 +58,7 @@ function Welcome() {
               <Icon name="folder" className="text-muted-foreground" />
               <span className="flex min-w-0 flex-col">
                 <span className="text-sm">{r.name}</span>
-                <span className="truncate font-mono text-[11px] text-muted-foreground">{r.path}</span>
+                <span className="truncate text-[11px] text-muted-foreground">{r.path}</span>
               </span>
               <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{r.exists ? formatRelativeTime(r.lastOpenedMs) : "missing"}</span>
             </button>
@@ -86,7 +87,7 @@ export function OverviewPage() {
         <header className="flex flex-wrap items-end gap-3">
           <div className="min-w-0">
             <h1 className="font-heading text-2xl font-semibold tracking-tight">{project.packageName ?? project.name}</h1>
-            <p className="truncate font-mono text-xs text-muted-foreground">{project.root}</p>
+            <p className="truncate text-xs text-muted-foreground">{project.root}</p>
           </div>
           <span className="flex-1" />
           <Button size="sm" variant="outline" onClick={() => goTo({ kind: "workspace", workspace: "studio" })}>
@@ -95,10 +96,10 @@ export function OverviewPage() {
         </header>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Card><Stat label="Datasets" value={String(project.datasets.length)} caption="CSV · Parquet · JSON" /></Card>
-          <Card><Stat label="Runs" value={String(runs.length)} caption={`${finished} finished`} /></Card>
-          <Card><Stat label="Configs" value={String(project.trainConfigs.length)} caption={`${project.tomlFiles} TOML files`} /></Card>
-          <Card><Stat label="Python" value={String(project.pythonFiles)} caption={`${project.notebooks} notebooks · ${project.environments.length} envs`} /></Card>
+          <Fact label="Datasets" value={formatCount(project.datasets.length)} caption="Tables, databases and folders" />
+          <Fact label="Runs" value={formatCount(runs.length)} caption={`${finished} finished`} />
+          <Fact label="Configs" value={formatCount(project.trainConfigs.length)} caption={`${project.tomlFiles} TOML files`} />
+          <Fact label="Python" value={formatCount(project.pythonFiles)} caption={`${project.notebooks} notebooks · ${project.environments.length} envs`} />
         </div>
 
         <div className="grid gap-3 lg:grid-cols-3">
@@ -106,7 +107,7 @@ export function OverviewPage() {
             <SectionLabel>Datasets</SectionLabel>
             {project.datasets.length === 0 && <p className="px-2 text-xs text-muted-foreground">None found within four levels of the root.</p>}
             {project.datasets.slice(0, 8).map((d) => (
-              <ListRow key={d.path} icon={fileIcon(d.kind)} label={d.path} meta={formatBytes(d.size)} onClick={() => openFile(d)} />
+              <ListRow key={d.path} icon={fileIcon(d.kind)} label={d.path} meta={d.kind === "directory" ? "folder" : formatBytes(d.size)} onClick={() => openFile(d)} />
             ))}
           </Card>
           <Card className="flex min-h-0 flex-col gap-1">
@@ -117,7 +118,7 @@ export function OverviewPage() {
             ))}
             {project.requirements.map((p) => (
               <div key={p} className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
-                <Icon name="list-bullet" size="xs" /> <span className="truncate font-mono">{p}</span>
+                <Icon name="list-bullet" size="xs" /> <span className="truncate">{p}</span>
                 <span className="ml-auto text-[10.5px]">dependencies</span>
               </div>
             ))}
@@ -132,7 +133,7 @@ export function OverviewPage() {
               <ListRow
                 key={s.runsDir}
                 icon="chart-line"
-                label={s.projectDir || "."}
+                label={s.projectDir || project.name}
                 meta={`${s.runCount} runs`}
                 onClick={() => goTo({ kind: "workspace", workspace: "experiments" })}
               />

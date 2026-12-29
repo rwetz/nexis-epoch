@@ -1,6 +1,7 @@
-import { Button, cn, Icon, SidebarNav, type SidebarNavSection } from "@nexis/design";
+import { SidebarNav, type SidebarNavSection } from "@nexis/design";
 import type { WorkspaceId } from "@epoch/features/workspace/types";
 import { useExperiments } from "@epoch/features/experiments/store";
+import { LossLandscape } from "./LossLandscape";
 import { type Location, type PageId, useApp } from "./store";
 
 type NavId = PageId | `ws:${WorkspaceId}`;
@@ -17,7 +18,6 @@ export function Sidebar() {
   const location = useApp((s) => s.location);
   const goTo = useApp((s) => s.goTo);
   const collapsed = useApp((s) => s.sidebarCollapsed);
-  const toggle = useApp((s) => s.toggleSidebar);
   const project = useApp((s) => s.project);
   const runs = useExperiments((s) => s.runs.length);
 
@@ -39,7 +39,7 @@ export function Sidebar() {
         { id: "pipelines", label: "Pipelines", icon: "nodes" },
       ],
     },
-    { items: [{ id: "settings", label: "Settings", icon: "settings" }] },
+    { pin: "end", items: [{ id: "settings", label: "Settings", icon: "settings" }] },
   ];
 
   return (
@@ -49,14 +49,8 @@ export function Sidebar() {
       value={toId(location)}
       onChange={(id) => goTo(toLocation(id))}
       collapsed={collapsed}
-      className="border-r border-border/60"
-      footer={
-        <div className={cn("flex p-2", collapsed ? "justify-center" : "justify-end")}>
-          <Button variant="ghost" size="icon-xs" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggle}>
-            <Icon name={collapsed ? "sidebar-right" : "sidebar-left"} />
-          </Button>
-        </div>
-      }
+      className="epoch-sidebar border-r border-border/60"
+      footer={collapsed ? undefined : <LossLandscape className="h-44" />}
     />
   );
 }

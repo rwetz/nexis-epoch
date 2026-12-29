@@ -14,6 +14,7 @@ import {
 import { openFile } from "@epoch/features/projects/ProjectExplorerPanel";
 import { togglePin } from "@epoch/features/experiments/notes";
 import { runLabel, useExperiments } from "@epoch/features/experiments/store";
+import { requestRestore } from "@epoch/features/experiments/RestoreDialog";
 import { showJob, stopJob } from "@epoch/features/jobs/JobsStatus";
 import { isActive } from "@epoch/features/jobs/live";
 import { requestRun } from "@epoch/features/jobs/RunDialog";
@@ -61,6 +62,7 @@ export function useCommands(): PaletteCommand[] {
         keywords: [w.description],
         run: () => goTo({ kind: "workspace", workspace: w.id }),
       })),
+      { id: "go.pipelines", label: "Pipelines", group: "Go to", icon: "nodes", keywords: ["prepare", "clean", "split", "transform"], run: () => goTo({ kind: "page", page: "pipelines" }) },
       { id: "go.settings", label: "Settings", group: "Go to", icon: "settings", shortcut: fmtShortcut(MOD_KEY, ","), run: () => goTo({ kind: "page", page: "settings" }) },
       ...PANELS.map<PaletteCommand>((p) => ({
         id: `panel.${p.type}`,
@@ -137,6 +139,15 @@ export function useCommands(): PaletteCommand[] {
         keywords: ["notes.json", "baseline", "favourite"],
         disabled: !focusedRun,
         run: () => void (focusedRun && togglePin(focusedRun)),
+      },
+      {
+        id: "experiments.restore",
+        label: focusedRun ? `Train again like ${runLabel(focusedRun)}…` : "Train again like the focused run…",
+        group: "Experiments",
+        icon: "repeat",
+        keywords: ["reproduce", "re-run", "snapshot", "config"],
+        disabled: !focusedRun,
+        run: () => focusedRun && requestRestore(focusedRun),
       },
       {
         id: "experiments.notes",

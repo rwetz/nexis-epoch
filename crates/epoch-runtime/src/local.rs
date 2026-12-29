@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -72,6 +72,8 @@ pub struct LocalRuntime {
 
 struct Shared {
     opts: RuntimeOptions,
+    /// Starts as `opts.max_concurrent`; the user can change it.
+    max_concurrent: AtomicUsize,
     next_id: AtomicU64,
     jobs: Mutex<BTreeMap<JobId, Arc<Job>>>,
     /// Serialises starting queued jobs, so two finishing jobs can't both
@@ -189,6 +191,7 @@ impl LocalRuntime {
     pub fn new(opts: RuntimeOptions) -> Self {
         Self {
             shared: Arc::new(Shared {
+                max_concurrent: AtomicUsize::new(opts.max_concurrent),
                 opts,
                 next_id: AtomicU64::new(1),
                 jobs: Mutex::new(BTreeMap::new()),
@@ -196,6 +199,13 @@ impl LocalRuntime {
                 observer: Mutex::new(None),
             }),
         }
+    }
+
+    /// How many jobs may run at once. More slots start waiting jobs now;
+    /// fewer let the running ones finish.
+    pub fn set_max_concurrent(&self, n: usize) {
+        self.shared.max_concurrent.store(n, Ordering::Relaxed);
+        self.shared.pump();
     }
 
     pub fn set_observer(&self, observer: Observer) {
@@ -290,7 +300,7 @@ impl Shared {
         let jobs: Vec<Arc<Job>> = lock(&self.jobs).values().cloned().collect();
         let mut busy = jobs.iter().filter(|j| j.lock().status.holds_slot()).count();
         for job in jobs {
-            if busy >= self.opts.max_concurrent.max(1) {
+            if busy >= self.max_concurrent.load(Ordering::Relaxed).max(1) {
                 break;
             }
             {

@@ -13,12 +13,14 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use epoch_core::project;
+use epoch_runtime::metadata::{self, Environment};
 use epoch_runtime::prepare::{self, Context, Prepared, Target};
 use epoch_runtime::{
     split_args, CommandPlan, Control, EventPage, JobId, JobInfo, JobNotice, LaunchConsent, Runtime,
     RuntimeError, StopMode, DEFAULT_STOP_TIMEOUT,
 };
 
+use super::system::Hardware;
 use crate::error::{blocking, CmdResult, CommandError};
 use crate::state::{AppState, OpenProject};
 
@@ -45,6 +47,47 @@ pub struct PlannedJob {
     pub prepared: Prepared,
     pub plan: CommandPlan,
     pub command_line: String,
+}
+
+/// What a run started from Epoch ran with. Kept in Epoch's own database:
+/// the run store belongs to the engine.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunMetadata {
+    pub started_at_ms: u64,
+    pub command: String,
+    pub environment: Environment,
+    pub hardware: Hardware,
+}
+
+fn metadata_key(run_dir: &Path) -> String {
+    format!("run-metadata:{}", run_dir.display())
+}
+
+pub(crate) fn load_metadata(state: &AppState, run_dir: &Path) -> CmdResult<Option<RunMetadata>> {
+    let json = state.with_store(|s| Ok(s.get_kv(&metadata_key(run_dir))?))?;
+    // Written by a version this one doesn't understand: as good as none.
+    Ok(json.and_then(|j| serde_json::from_str(&j).ok()))
+}
+
+fn save_metadata(
+    state: &AppState,
+    project: &OpenProject,
+    id: JobId,
+    run_dir: &Path,
+) -> CmdResult<()> {
+    let launched = state
+        .launched
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&id.0);
+    let Some(metadata) = launched else {
+        return Ok(());
+    };
+    let run_dir = project.root.contain(run_dir)?;
+    let json = serde_json::to_string(&metadata)
+        .map_err(|e| CommandError::new("internal", e.to_string()))?;
+    state.with_store(|s| Ok(s.set_kv(&metadata_key(&run_dir), &json)?))
 }
 
 impl From<RuntimeError> for CommandError {
@@ -136,7 +179,25 @@ pub async fn job_start(
             .unwrap_or(0);
         let consent = LaunchConsent::from_user_action(action, at_ms);
         let scope = project.summary.root.clone();
+        let metadata = RunMetadata {
+            started_at_ms: at_ms,
+            command: confirmed.command_line(),
+            environment: metadata::capture(Path::new(&confirmed.program), project.root.path()),
+            hardware: state
+                .system
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .hardware(),
+        };
+        // Held across the start: the run may be announced before `start`
+        // returns, and `on_notice` waits here for the record.
+        let mut launched = state.launched.lock().unwrap_or_else(|e| e.into_inner());
         let id = state.jobs.start(prepared.into_spec(scope, consent));
+        launched.insert(id.0, metadata);
+        // Jobs that never announced a run (scripts) leave theirs behind.
+        let known: Vec<u64> = state.jobs.jobs().iter().map(|j| j.id.0).collect();
+        launched.retain(|id, _| known.contains(id));
+        drop(launched);
         Ok(state.jobs.info(id)?)
     })
     .await
@@ -201,6 +262,9 @@ pub(crate) fn on_notice(state: &AppState, info: &JobInfo, notice: &JobNotice) {
     let result = match notice {
         JobNotice::RunStarted { run_dir, .. } => {
             let project = ensure_store_known(state, project, run_dir);
+            if let Err(e) = save_metadata(state, &project, info.id, run_dir) {
+                eprintln!("epoch: recording what {run_dir:?} ran with: {}", e.message);
+            }
             super::project::reindex(state, &project)
         }
         JobNotice::Finished(_) if info.kind == "axon" => super::project::reindex(state, &project),
