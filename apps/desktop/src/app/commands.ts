@@ -12,7 +12,8 @@ import {
   rescanProject,
 } from "@epoch/features/projects/actions";
 import { openFile } from "@epoch/features/projects/ProjectExplorerPanel";
-import { useExperiments } from "@epoch/features/experiments/store";
+import { togglePin } from "@epoch/features/experiments/notes";
+import { runLabel, useExperiments } from "@epoch/features/experiments/store";
 import { showJob, stopJob } from "@epoch/features/jobs/JobsStatus";
 import { isActive } from "@epoch/features/jobs/live";
 import { requestRun } from "@epoch/features/jobs/RunDialog";
@@ -32,6 +33,7 @@ export function useCommands(): PaletteCommand[] {
   const toggleSidebar = useApp((s) => s.toggleSidebar);
   const theme = useTheme();
   const jobs = useJobs((s) => s.jobs);
+  const focusedRun = useExperiments((s) => s.runs.find((r) => r.runDir === s.selected[0]) ?? null);
 
   return React.useMemo<PaletteCommand[]>(() => {
     const cmds: PaletteCommand[] = [
@@ -127,6 +129,24 @@ export function useCommands(): PaletteCommand[] {
             ]
           : []),
       ]),
+      {
+        id: "experiments.pin",
+        label: focusedRun?.pinned ? `Unpin ${runLabel(focusedRun)}` : focusedRun ? `Pin ${runLabel(focusedRun)}` : "Pin focused run",
+        group: "Experiments",
+        icon: "pin",
+        keywords: ["notes.json", "baseline", "favourite"],
+        disabled: !focusedRun,
+        run: () => void (focusedRun && togglePin(focusedRun)),
+      },
+      {
+        id: "experiments.notes",
+        label: "Edit focused run's notes and tags",
+        group: "Experiments",
+        icon: "note",
+        keywords: ["tag", "annotate", "notes.json"],
+        disabled: !focusedRun,
+        run: () => openPanel("model-inspector", {}, { reuse: "type" }),
+      },
       ...(project?.experimentStores ?? []).flatMap<PaletteCommand>((store) => {
         const name = store.projectDir.split(/[\\/]/).pop() ?? store.projectDir;
         return [
@@ -177,7 +197,7 @@ export function useCommands(): PaletteCommand[] {
       })),
     ];
     return cmds;
-  }, [project, recent, goTo, toggleSidebar, theme, jobs]);
+  }, [project, recent, goTo, toggleSidebar, theme, jobs, focusedRun]);
 }
 
 /** Files in the open project, as palette entries (loaded on demand). */

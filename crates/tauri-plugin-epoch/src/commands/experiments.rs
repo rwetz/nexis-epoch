@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use epoch_core::nexis_ml::run_store::{self, RunDetail};
+use epoch_core::nexis_ml::notes as run_notes;
+use epoch_core::nexis_ml::run_store::{self, RunDetail, RunNotes};
 use epoch_store::{IndexStats, IndexedRun};
 
 use crate::error::{blocking, CmdResult, CommandError};
@@ -59,6 +60,29 @@ pub async fn experiment_detail(
         let project = state.project()?;
         let (run, project_dir) = locate_run(&project, &run_dir)?;
         Ok(run_store::read_run_detail(&project_dir, &run)?)
+    })
+    .await
+}
+
+/// Save a run's note, tags and pin to its `notes.json` (the Nexis format):
+/// Epoch's only write into a run store, made only from an explicit action
+/// in the UI. `expected` is what the user was shown; if the file says
+/// something else now (Nexis edited it), the save fails with `conflict`.
+/// Re-indexes the project so lists and filters see the change.
+#[tauri::command]
+pub async fn experiment_notes_save(
+    run_dir: String,
+    expected: RunNotes,
+    notes: RunNotes,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<RunNotes> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let project = state.project()?;
+        let (run, _) = locate_run(&project, &run_dir)?;
+        let saved = run_notes::write_notes(&run, &expected, &notes)?;
+        super::project::reindex(&state, &project)?;
+        Ok(saved)
     })
     .await
 }

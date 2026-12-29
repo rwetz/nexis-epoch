@@ -43,8 +43,9 @@ Verified against real data, as the brief asked:
    Epoch keeps the part after `<run-id>/` and resolves it against the run's
    current location, so a store copied to another folder or machine still
    opens. A recorded path that would leave the run directory is refused.
-2. **`notes.json` is usually absent.** Only Nexis writes it (on annotate or
-   pin); runs read as unpinned with no note or tags.
+2. **`notes.json` is usually absent.** Nexis writes it on annotate or pin,
+   and Epoch on Pin or Save; runs without one read as unpinned with no note
+   or tags.
 3. **`engine` is recorded only by nexis-ml-rs.** Epoch shows "not recorded"
    rather than guessing the Python engine.
 4. **A diverging run can write `NaN`.** The Python engine's `protocol.py`
@@ -60,6 +61,9 @@ Verified against real data, as the brief asked:
 | Event parsing (shared with the future runtime) | `crates/epoch-core/src/nexis_ml/protocol.rs` |
 | Listing runs, reading details, rebasing artifacts, decimation | `crates/epoch-core/src/nexis_ml/run_store.rs` |
 | Finding run stores in a project (root + nested ML projects) | `crates/epoch-core/src/project.rs` |
+| Writing `notes.json` (the one write into a run store) | `crates/epoch-core/src/nexis_ml/notes.rs` |
+| The network a run's config describes | `crates/epoch-core/src/nexis_ml/architecture.rs` |
+| The `train.toml` form catalogue | `crates/epoch-config/src/form/nexis_ml.rs` |
 | SQLite index (rebuildable from the files) | `crates/epoch-store/src/lib.rs` |
 | A check against a real project | `crates/epoch-core/tests/real_run_store.rs` (`EPOCH_NEXIS_ML_PROJECT=…`) |
 
@@ -77,12 +81,35 @@ is used by Epoch too. Epoch never downloads or installs an engine.
 
 ## Not yet
 
-- **Writing `notes.json`.** Epoch reads notes/tags/pins; editing them would be
-  Epoch's first write into a run store and is deliberately left for later.
 - **`serve`/Playground, HTML report, ONNX export.** Nexis features with no
   Epoch equivalent yet.
-- **The `weights` artifact** (per-epoch dense weights) is listed but not drawn;
-  a network-graph view belongs with the Model Inspector's architecture work.
+- **The `weights` artifact** (per-epoch dense weights) is listed but not drawn.
+  The Model panel draws the network from the run's config instead.
+
+## Editing notes, tags and pins
+
+Epoch's only write into a run store. `notes.json` is written exactly as
+Nexis's `writeRunMeta` writes it (`JSON.stringify(meta, null, 2)` plus a
+newline: `note`, `tags`, `pinned` in that order), atomically (temp file +
+rename), and only when the user presses **Pin** (Experiments row, Model
+panel, palette) or **Save** (Model panel). Fields Nexis may add later are
+kept. The save is a compare-and-swap: Epoch sends the notes it showed, and
+if the file says something else now (Nexis annotated the run meanwhile) it
+refuses with `conflict`, re-indexes and asks the user to redo the edit.
+Tags are trimmed and de-duplicated case-insensitively; limits: a 10,000
+character note, 32 tags of up to 48 characters.
+
+## `train.toml` forms
+
+The Configuration panel shows a form for a file named `train.toml`, built
+from Nexis's catalogue: `HP_FIELDS` (`hyperparams.ts`) for the keys and
+labels, `GLOSSARY` (`glossary.ts`) for the hover text, and
+`ML_LAB_GUIDE.md` §6–7 for Axon 0.9's `[data]` keys (`path`, `target`,
+`task`, `categorical`, `ignore`), `[train] class_weights` and `samples`.
+When Nexis adds a knob, add it to `crates/epoch-config/src/form/nexis_ml.rs`.
+Unlike Nexis's panel, the form also lists keys the file doesn't set (Axon
+has a default for each) and can remove a key to return to the default.
+`hidden = 64` stays an integer when one width is entered.
 
 ## Links with Nexis
 

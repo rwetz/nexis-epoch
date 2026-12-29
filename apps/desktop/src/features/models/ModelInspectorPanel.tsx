@@ -2,14 +2,17 @@ import * as React from "react";
 import { PropertyList, SectionLabel, Slider, StatusDot } from "@nexis/design";
 import { MatrixChart } from "@epoch/components/charts/MatrixChart";
 import { PanelToolbar, ToolbarTitle } from "@epoch/components/PanelToolbar";
-import { EmptyState, ErrorState, LoadingState, PlannedNote } from "@epoch/components/states";
+import { EmptyState, ErrorState, LoadingState } from "@epoch/components/states";
 import { statusLabel, statusTone } from "@epoch/features/experiments/ExperimentExplorerPanel";
+import { RunNotesEditor } from "@epoch/features/experiments/RunNotesEditor";
+import { useExperiments } from "@epoch/features/experiments/store";
 import { useRunViews } from "@epoch/features/experiments/useRunDetails";
 import { RunFollowToggle } from "@epoch/features/training/RunFollow";
 import { usePanel } from "@epoch/features/workspace/panel-context";
 import { definePanel, stringParams } from "@epoch/features/workspace/registry";
 import { api } from "@epoch/lib/api";
 import { basename } from "@epoch/lib/fileIcons";
+import { ConfigArchitectureView } from "./ArchitectureView";
 import { ModelFileView } from "./ModelFileView";
 import { formatBytes, formatTimestamp } from "@epoch/lib/format";
 import type { ArtifactInfo, RunDetail } from "@epoch/types/backend";
@@ -131,6 +134,8 @@ function ModelInspector() {
 function RunModel() {
   const panel = usePanel("model-inspector");
   const [view] = useRunViews(panel.params.runDir, "focused");
+  // The indexed row is what lists show; notes edits compare against it.
+  const indexed = useExperiments((s) => s.runs.find((r) => r.runDir === view?.runDir));
   const toolbar = (
     <PanelToolbar>
       <ToolbarTitle icon="brain">{view ? basename(view.runDir) : ""}</ToolbarTitle>
@@ -158,6 +163,7 @@ function RunModel() {
   }
   const d = view.state.detail;
   const r = d.record;
+  const notesTarget = indexed ?? { runDir: r.dir, runId: r.id, ...r.notes };
   return (
     <>
       {toolbar}
@@ -176,6 +182,8 @@ function RunModel() {
             ]}
           />
         </div>
+        <RunNotesEditor key={r.dir} run={notesTarget} />
+        {d.architecture && <ConfigArchitectureView arch={d.architecture} />}
         <ConfusionMatrices detail={d} />
         <div className="flex flex-col gap-1">
           <SectionLabel>Configuration snapshot</SectionLabel>
@@ -189,7 +197,6 @@ function RunModel() {
             <PropertyList items={d.checkpoints.map((c) => ({ label: c.name, value: formatBytes(c.size), mono: true }))} />
           )}
         </div>
-        <PlannedNote>Architecture diagrams come with the model tooling milestone. Weight files (.safetensors, .onnx) already open here from the project explorer.</PlannedNote>
       </div>
     </>
   );
@@ -199,11 +206,11 @@ export const modelInspectorPanel = definePanel({
   type: "model-inspector",
   title: "Model",
   icon: "brain",
-  description: "What a run trained (configuration, checkpoints, evaluation) or what a weights file holds.",
+  description: "What a run trained (architecture, configuration, checkpoints, evaluation, notes) or what a weights file holds.",
   component: ModelInspector,
   parseParams: (raw) => stringParams(raw, ["runDir", "path"] as const),
   tabTitle: (p) => (p.path ? basename(p.path) : p.runDir ? `Model · ${basename(p.runDir)}` : null),
   placement: "stage",
   maturity: "partial",
-  limitations: "Reads run snapshots, confusion matrices and Safetensors/ONNX headers. Architecture diagrams are planned.",
+  limitations: "Architecture from Nexis ML configs and ONNX graphs; Safetensors files list tensors only. The per-epoch weights artifact isn't drawn yet.",
 });

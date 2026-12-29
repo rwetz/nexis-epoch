@@ -9,7 +9,8 @@
 //! notes.json      note, tags, pinned (written by Nexis; optional)
 //! ```
 //!
-//! Epoch only reads these files. Two facts verified against real stores
+//! This module only reads these files (`notes.json` is written by
+//! [`super::notes`], on a user's edit). Two facts verified against real stores
 //! rather than the docs: artifact paths are recorded as *absolute* paths
 //! (Windows paths on Windows), and `notes.json` is usually absent. Recorded
 //! paths are rebased onto the run directory, so a store that was moved or
@@ -67,7 +68,7 @@ struct SummaryFile {
     metrics: BTreeMap<String, MetricStats>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RunNotes {
     pub note: String,
     pub tags: Vec<String>,
@@ -76,7 +77,7 @@ pub struct RunNotes {
 
 impl RunNotes {
     /// Defensive, like Nexis's `parseRunMeta`: garbage becomes empty.
-    fn from_value(v: &serde_json::Value) -> Self {
+    pub fn from_value(v: &serde_json::Value) -> Self {
         Self {
             note: v
                 .get("note")
@@ -246,6 +247,8 @@ pub struct FileInfo {
 pub struct RunDetail {
     pub record: RunRecord,
     pub config: Option<serde_json::Value>,
+    /// The network the config describes (Nexis ML templates), if known.
+    pub architecture: Option<super::architecture::ConfigArchitecture>,
     pub series: Vec<MetricSeries>,
     pub logs: Vec<LogLine>,
     pub samples: Vec<SampleOutput>,
@@ -379,6 +382,7 @@ pub fn read_run_detail(project_dir: &Path, run_dir: &Path) -> Result<RunDetail> 
 
     Ok(RunDetail {
         record,
+        architecture: config.as_ref().and_then(super::architecture::from_config),
         config,
         series,
         logs,

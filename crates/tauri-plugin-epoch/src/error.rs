@@ -75,6 +75,12 @@ impl From<epoch_config::EditError> for CommandError {
     }
 }
 
+impl From<epoch_config::form::FormError> for CommandError {
+    fn from(e: epoch_config::form::FormError) -> Self {
+        Self::new("invalid_input", e.to_string())
+    }
+}
+
 impl From<tauri::Error> for CommandError {
     fn from(e: tauri::Error) -> Self {
         Self::internal(e.to_string())

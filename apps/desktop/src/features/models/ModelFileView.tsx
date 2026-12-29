@@ -10,6 +10,7 @@ import { ErrorState, LoadingState, useAsync } from "@epoch/components/states";
 import { api } from "@epoch/lib/api";
 import { formatBytes, formatCount } from "@epoch/lib/format";
 import type { ModelFileInfo, TensorInfo } from "@epoch/types/backend";
+import { OnnxGraphView } from "./ArchitectureView";
 
 /** 1.2M, 840K, 7.3B: the way parameter counts are spoken about. */
 export function formatParams(n: number): string {
@@ -109,6 +110,7 @@ export function ModelFileView({ path }: { path: string }) {
           ))}
         </div>
       )}
+      {onnx && <OnnxGraphView info={info} />}
       {onnx && (
         <>
           <div className="flex flex-col gap-1">

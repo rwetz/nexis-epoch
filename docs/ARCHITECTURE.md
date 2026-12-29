@@ -57,7 +57,10 @@ Epoch runs as its own app and as a window inside Nexis, from the same code:
   Logic worth testing lives in the crates.
 - **Files stay the source of truth.** Epoch reads projects in place. SQLite
   is an index that can be rebuilt; experiment files stay readable without
-  Epoch; large files never enter the database.
+  Epoch; large files never enter the database. A config form keeps no
+  values of its own: it reads them from the editor's text and edits that
+  text. The one file Epoch writes into a run store is `notes.json`, on the
+  user's Pin or Save (NEXIS_COMPAT.md).
 - **Nothing runs on open.** Opening a project reads files. Python versions
   come from `pyvenv.cfg`, not from launching an interpreter. The only process
   Epoch starts by itself is `nvidia-smi`, for the status bar, when it is on
@@ -68,8 +71,8 @@ Epoch runs as its own app and as a window inside Nexis, from the same code:
 
 | Crate | Responsibility | Notable choices |
 |---|---|---|
-| `epoch-core` | `ProjectRoot` (path confinement), bounded listing/walking, binary-safe reads, atomic writes with conflict detection, project detection, the Nexis ML protocol and run-store reader | No async: callers decide where to block. FNV-1a content hashes detect external edits. |
-| `epoch-config` | TOML parse → diagnostics (line, UTF-16 column) and a tree; format-preserving value edits; `settings.toml` | `toml_edit`: untouched documents round-trip byte-for-byte; an edited value keeps its surrounding comments and whitespace but is re-spelled (`1_000` → `1000`). Epoch claims no more than that. |
+| `epoch-core` | `ProjectRoot` (path confinement), bounded listing/walking, binary-safe reads, atomic writes with conflict detection, project detection, the Nexis ML protocol, run-store reader and `notes.json` writer, the network a run config describes, Safetensors/ONNX header and graph reading | No async: callers decide where to block. FNV-1a content hashes detect external edits. |
+| `epoch-config` | TOML parse → diagnostics (line, UTF-16 column) and a tree; format-preserving value edits (replace, add, remove); schema-driven forms (`form`: the Nexis ML catalogue, project JSON Schemas, reading values out of the text and turning typed input into edits); `settings.toml` | `toml_edit`: untouched documents round-trip byte-for-byte; an edited value keeps its surrounding comments and whitespace but is re-spelled (`1_000` → `1000`). Epoch claims no more than that. |
 | `epoch-store` | SQLite: recent projects, the experiment index, key/value | Forward-only migrations via `PRAGMA user_version`; refuses a newer schema. Incremental re-index by file mtime; runs whose files vanished are removed. |
 | `epoch-data` | DuckDB over CSV/TSV/Parquet/JSON/JSONL: describe, paged preview with sort and filters, `SUMMARIZE`, ad-hoc SQL | The only crate that links DuckDB, so the rest builds without it. See "Data layer". |
 | `epoch-runtime` | Launch plans (`prepare`), Axon and Python detection (`engine`), the local process runtime (`LocalRuntime`) | Threads, not async. A `LaunchConsent` (made only from a user action) is required to describe a job. The only crate allowed `unsafe` (deny, not forbid), and only in `src/sys/`, for job objects and process groups. |
@@ -220,7 +223,8 @@ surface settles.
 ## Nexis ML compatibility
 
 See [NEXIS_COMPAT.md](NEXIS_COMPAT.md). In short: Epoch reads
-`<project>/.nexis-ml/runs/<id>/` from either engine without modifying it,
+`<project>/.nexis-ml/runs/<id>/` from either engine without modifying it
+(except a run's `notes.json`, when the user pins or annotates it),
 indexes runs into SQLite, and renders metrics, logs, samples, configuration,
 checkpoints and confusion matrices from the files. The protocol types in
 `epoch-core::nexis_ml::protocol` are shared with `epoch-runtime`, which
@@ -254,7 +258,12 @@ and knows nothing about losses or architectures. Colours come from tokens:
   picker; no general filesystem, shell or HTTP permission. A strict CSP is set
   for production builds.
 - **Writes** are atomic (temp file + rename) and refuse to clobber a file that
-  changed since it was read (`conflict`), unless the user chooses to.
+  changed since it was read (`conflict`), unless the user chooses to. A
+  run's `notes.json` is compared by content (the notes the user was shown)
+  and is never forced.
+- **Schemas** for config forms are read only from inside the project
+  (`#:schema` paths are resolved and confined like any other); remote
+  schema URLs are not fetched.
 - **Secrets.** Nothing Epoch writes contains credentials, and settings.toml
   says so. Remote database connections, when they come, will keep secrets in
   the OS keychain (Credential Manager, Keychain, Secret Service), never in TOML.
