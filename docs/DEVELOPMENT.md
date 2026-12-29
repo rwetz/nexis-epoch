@@ -5,7 +5,7 @@
 - Node 22+ and pnpm 11 (`corepack enable`)
 - Rust stable (1.85+)
 - Tauri 2 platform prerequisites: WebView2 (Windows, preinstalled on 11),
-  `libwebkit2gtk-4.1-dev` and friends (Linux), Xcode CLT (macOS) —
+  `libwebkit2gtk-4.1-dev` and friends (Linux), Xcode CLT (macOS):
   see https://v2.tauri.app/start/prerequisites/
 
 ## Commands

@@ -31,6 +31,8 @@ tauri-plugin-dialog = "2.8.0"
 tauri-plugin-os = "2.4.0"
 # The Nexis link channel's per-user folder (links.rs).
 dirs = "6"
+# Nexis Hub's shared look (nexis-design docs/FAMILY.md).
+nexis-family = { git = "https://github.com/rwetz/nexis-design", rev = "d3cd6d523efe8117b1bb52615506691b92a6ee28", features = ["tauri"] }
 
 [lints]
 workspace = true

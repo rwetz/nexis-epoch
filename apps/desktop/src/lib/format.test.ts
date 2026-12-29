@@ -10,8 +10,8 @@ describe("format", () => {
   it("formats metric values without hiding precision", () => {
     expect(formatMetric(0.000101)).toBe("1.01e-4");
     expect(formatMetric(0.98958333)).toBe("0.9896");
-    expect(formatMetric(null)).toBe("—");
-    expect(formatMetric(Number.NaN)).toBe("—");
+    expect(formatMetric(null)).toBe("–");
+    expect(formatMetric(Number.NaN)).toBe("–");
   });
   it("formats relative times", () => {
     expect(formatRelativeTime(1_000_000, 1_000_000 + 5 * 60_000)).toBe("5 min ago");

@@ -39,16 +39,16 @@ export function ProjectsPage() {
             <PropertyList
               items={[
                 { label: "Folder", value: project.root, mono: true },
-                { label: "Package", value: project.packageName ?? "—", mono: true },
+                { label: "Package", value: project.packageName ?? "–", mono: true },
                 { label: "pyproject.toml", value: project.hasPyproject ? "yes" : "no" },
-                { label: "Requirements", value: project.requirements.join(", ") || "—", mono: true },
+                { label: "Requirements", value: project.requirements.join(", ") || "–", mono: true },
                 {
                   label: "Environments",
                   value: project.environments.map((e) => `${e.path} (${e.version ?? "unknown version"})`).join(", ") || "none detected",
                   mono: true,
                 },
-                { label: "Checkpoint folders", value: project.checkpointDirs.join(", ") || "—", mono: true },
-                { label: "Run stores", value: project.experimentStores.map((s) => `${s.runsDir} · ${s.runCount}`).join(", ") || "—", mono: true },
+                { label: "Checkpoint folders", value: project.checkpointDirs.join(", ") || "–", mono: true },
+                { label: "Run stores", value: project.experimentStores.map((s) => `${s.runsDir} · ${s.runCount}`).join(", ") || "–", mono: true },
               ]}
             />
             <p className="text-[11px] text-muted-foreground">

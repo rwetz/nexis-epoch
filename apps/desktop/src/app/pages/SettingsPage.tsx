@@ -2,8 +2,10 @@ import * as React from "react";
 import {
   Button,
   Field,
+  GlassTintControl,
   Icon,
   Input,
+  InterfaceSizeControl,
   listCommunityThemes,
   listNexisThemes,
   NumberInput,
@@ -81,6 +83,12 @@ function Appearance() {
             { id: "dark", label: "Dark", icon: "theme-dark" },
           ]}
         />
+      </Field>
+      <Field label="Interface size" inline>
+        <InterfaceSizeControl />
+      </Field>
+      <Field label="Glass" inline hint="Let what is behind the window show through its frame.">
+        <GlassTintControl />
       </Field>
       <Field label="High contrast" inline hint="Stronger borders and text on top of any theme.">
         <Switch checked={theme.contrast === "high"} onCheckedChange={(on) => theme.setContrast(on ? "high" : "standard")} />
@@ -196,8 +204,8 @@ function About() {
       <PropertyList
         items={[
           { label: "Version", value: info?.version ?? "browser preview", mono: true },
-          { label: "Settings file", value: info?.settingsFile ?? "—", mono: true },
-          { label: "Data folder", value: info?.dataDir ?? "—", mono: true },
+          { label: "Settings file", value: info?.settingsFile ?? "–", mono: true },
+          { label: "Data folder", value: info?.dataDir ?? "–", mono: true },
           { label: "Workspace layout", value: "dockview (MIT)" },
         ]}
       />

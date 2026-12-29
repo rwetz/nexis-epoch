@@ -26,7 +26,7 @@ frontend code with Nexis.
                   metrics: { name: { last, min, max, count } }, artifacts
   checkpoints/    best.pt/last.pt (Python); best.json + best-weights.json (Rust)
   artifacts/      cm-epochN.json {labels, matrix}, weights-epochN.json, sample PNGs
-  notes.json      { note, tags, pinned } — optional, written by Nexis
+  notes.json      { note, tags, pinned }, optional, written by Nexis
 ```
 
 Run ids are `YYYY-MM-DD-HHMM-<slug>[-N]`, so name order is time order.
